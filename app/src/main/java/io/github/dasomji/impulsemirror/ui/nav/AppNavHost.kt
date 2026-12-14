@@ -13,7 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -74,18 +76,20 @@ fun AppNavHost(container: AppContainer, openMirror: Long?, onMirrorOpened: () ->
             onMirrorOpened()
         }
     }
+    // Pages arrive from the trailing edge, so right-to-left layouts mirror every slide.
+    val forward = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     NavHost(
         nav,
         startDestination = Routes.HOME,
         // Push and pop slide sideways, as on iOS; the back gesture scrubs the same slide, so the page follows the
         // finger and the one beneath slides back in.
-        enterTransition = { slideInHorizontally(PushSpec) { it } },
-        exitTransition = { slideOutHorizontally(PushSpec) { -it / 4 } + fadeOut(FadeSpec, targetAlpha = 0.6f) },
-        popEnterTransition = { slideInHorizontally(PushSpec) { -it / 4 } + fadeIn(FadeSpec, initialAlpha = 0.6f) },
-        popExitTransition = { slideOutHorizontally(PushSpec) { it } },
+        enterTransition = { slideInHorizontally(PushSpec) { forward * it } },
+        exitTransition = { slideOutHorizontally(PushSpec) { -forward * it / 4 } + fadeOut(FadeSpec, targetAlpha = 0.6f) },
+        popEnterTransition = { slideInHorizontally(PushSpec) { -forward * it / 4 } + fadeIn(FadeSpec, initialAlpha = 0.6f) },
+        popExitTransition = { slideOutHorizontally(PushSpec) { forward * it } },
         // The library's own gesture defaults shrink the page to 70%, which clipped it; use the same slide.
-        predictivePopEnterTransition = { _ -> slideInHorizontally(PushSpec) { -it / 4 } + fadeIn(FadeSpec, initialAlpha = 0.6f) },
-        predictivePopExitTransition = { _ -> slideOutHorizontally(PushSpec) { it } }
+        predictivePopEnterTransition = { _ -> slideInHorizontally(PushSpec) { -forward * it / 4 } + fadeIn(FadeSpec, initialAlpha = 0.6f) },
+        predictivePopExitTransition = { _ -> slideOutHorizontally(PushSpec) { forward * it } }
     ) {
         composable(Routes.HOME) {
             HomeScreen(
