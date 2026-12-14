@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import io.github.dasomji.impulsemirror.MainActivity
 import io.github.dasomji.impulsemirror.container
+import io.github.dasomji.impulsemirror.interception.Reflections
 import io.github.dasomji.impulsemirror.ui.theme.ImpulseMirrorTheme
 
 /**
@@ -27,9 +28,25 @@ class ReflectionActivity : ComponentActivity() {
         render(intent)
     }
 
+    private var shownReach: Long? = null
+
+    override fun onDestroy() {
+        if (isFinishing) shownReach?.let(Reflections.guard::resolved)
+        super.onDestroy()
+    }
+
+    /** Clears the launch guard before leaving, so opening the app on purpose isn't bounced back here. */
+    private fun leave() {
+        shownReach?.let(Reflections.guard::resolved)
+        finishAndRemoveTask()
+    }
+
     private fun render(intent: Intent) {
         val targetId = intent.getLongExtra(EXTRA_TARGET, -1)
         val reachId = intent.getLongExtra(EXTRA_REACH, -1).takeIf { it >= 0 }
+        // Re-fronted by the launch guard for the reflection already on screen: keep what was typed.
+        if (reachId != null && reachId == shownReach) return
+        shownReach = reachId
         setContent {
             ImpulseMirrorTheme {
                 QuickReflectionScreen(
@@ -45,6 +62,7 @@ class ReflectionActivity : ComponentActivity() {
     private val actions = object : ReflectionActions {
         override fun openTarget(packageName: String): Boolean {
             val launch = container.installedApps.launchIntent(packageName) ?: return false
+            shownReach?.let(Reflections.guard::resolved)
             startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             finishAndRemoveTask()
             return true
@@ -52,21 +70,21 @@ class ReflectionActivity : ComponentActivity() {
 
         override fun seeMirror(targetId: Long) {
             startActivity(MainActivity.mirrorIntent(this@ReflectionActivity, targetId))
-            finishAndRemoveTask()
+            leave()
         }
 
         override fun closeToApp() {
             startActivity(Intent(this@ReflectionActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            finishAndRemoveTask()
+            leave()
         }
 
         override fun putItDown() {
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            finishAndRemoveTask()
+            leave()
         }
 
         override fun done() {
-            finishAndRemoveTask()
+            leave()
         }
     }
 

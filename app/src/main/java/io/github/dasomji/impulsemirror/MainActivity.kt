@@ -8,8 +8,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.dasomji.impulsemirror.ui.nav.AppNavHost
+import io.github.dasomji.impulsemirror.ui.onboarding.OnboardingScreen
+import io.github.dasomji.impulsemirror.ui.picker.PickerViewModel
 import io.github.dasomji.impulsemirror.ui.theme.ImpulseMirrorTheme
 
 class MainActivity : ComponentActivity() {
@@ -21,7 +25,13 @@ class MainActivity : ComponentActivity() {
         pendingMirror = intent.mirrorExtra()
         setContent {
             ImpulseMirrorTheme {
-                AppNavHost(container, openMirror = pendingMirror, onMirrorOpened = { pendingMirror = null })
+                var onboarded by rememberSaveable { mutableStateOf(container.settings.onboardingComplete) }
+                if (!onboarded) {
+                    val picker: PickerViewModel = viewModel { PickerViewModel(container, applicationContext) }
+                    OnboardingScreen(container, picker, onFinished = { onboarded = true })
+                } else {
+                    AppNavHost(container, openMirror = pendingMirror, onMirrorOpened = { pendingMirror = null })
+                }
             }
         }
     }
@@ -40,6 +50,10 @@ class MainActivity : ComponentActivity() {
         /** Opens the app on one mirror. */
         fun mirrorIntent(context: Context, targetId: Long): Intent = Intent(context, MainActivity::class.java)
             .putExtra(EXTRA_MIRROR, targetId)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /** Brings the app back over system Settings once the service is on, without resetting where the user was. */
+        fun setupReturnIntent(context: Context): Intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

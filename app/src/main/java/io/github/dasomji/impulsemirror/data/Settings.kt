@@ -23,6 +23,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean(KEY_APP_LOCK, false)
         set(value) = prefs.edit().putBoolean(KEY_APP_LOCK, value).apply()
 
+    /** Set while the user is off in system Settings turning the service on, so it can bring them back. */
+    var awaitingAccessibility: Boolean
+        get() = prefs.getBoolean(KEY_AWAITING_ACCESS, false)
+        set(value) = prefs.edit().putBoolean(KEY_AWAITING_ACCESS, value).apply()
+
     var globalPauseUntil: Instant?
         get() = instant(KEY_PAUSE)
         set(value) = putInstant(KEY_PAUSE, value)
@@ -60,5 +65,6 @@ class Settings(context: Context) {
         const val KEY_ONBOARDED = "onboarding.complete"
         const val KEY_APP_LOCK = "appLock.enabled"
         const val KEY_PAUSE = "pause.global"
+        const val KEY_AWAITING_ACCESS = "setup.awaitingAccessibility"
     }
 }

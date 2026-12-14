@@ -7,10 +7,12 @@ import android.media.AudioManager
 import android.telecom.TelecomManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
+import io.github.dasomji.impulsemirror.MainActivity
 import io.github.dasomji.impulsemirror.container
 import io.github.dasomji.impulsemirror.data.TargetEntity
 import io.github.dasomji.impulsemirror.domain.ForegroundTracker
 import io.github.dasomji.impulsemirror.domain.GateDecision
+import io.github.dasomji.impulsemirror.domain.ReassertGuard
 import io.github.dasomji.impulsemirror.reflection.ReflectionActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,12 +43,21 @@ class MirrorAccessibilityService : AccessibilityService() {
             .onEach { list -> tracked = list.associateBy { it.packageName } }
             .launchIn(scope)
         ServiceStatus.connected.value = true
+        // Guided setup sent the user to system Settings; take them straight back instead of leaving them there.
+        if (container.settings.awaitingAccessibility) {
+            container.settings.awaitingAccessibility = false
+            runCatching { startActivity(MainActivity.setupReturnIntent(this)) }
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || !::tracker.isInitialized) return
         val pkg = event.packageName?.toString()
-        val opened = tracker.onWindowChanged(pkg) { it in tracked && it !in neverIntercept } ?: return
+        val opened = tracker.onWindowChanged(pkg) { it in tracked && it !in neverIntercept }
+        if (opened == null) {
+            Reflections.guard.reassert(pkg, System.currentTimeMillis())?.let { reassert(it) }
+            return
+        }
         val target = tracked[opened] ?: return
         if (isLockedOrInCall()) return
         scope.launch { runCatching { handleOpen(target) } }
@@ -56,12 +67,25 @@ class MirrorAccessibilityService : AccessibilityService() {
         val outcome = container.recorder.onForeground(target)
         val reachId = outcome.reachId ?: return
         when (outcome.decision) {
-            GateDecision.Present -> startActivity(
-                ReflectionActivity.intent(this, targetId = target.id, reachId = reachId)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-            )
+            GateDecision.Present -> {
+                Reflections.guard.shown(ReassertGuard.Shown(target.packageName, target.id, reachId, System.currentTimeMillis()))
+                startActivity(
+                    ReflectionActivity.intent(this, targetId = target.id, reachId = reachId)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                )
+            }
             GateDecision.Notify -> ReflectNotification.post(this, target, reachId)
             is GateDecision.Silent -> Unit
+        }
+    }
+
+    /** Brings the unanswered reflection back over the app that just jumped in front of it; keeps what was typed. */
+    private fun reassert(shown: ReassertGuard.Shown) {
+        runCatching {
+            startActivity(
+                ReflectionActivity.intent(this, targetId = shown.targetId, reachId = shown.reachId)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            )
         }
     }
 
@@ -100,6 +124,11 @@ object NeverIntercept {
         val dialer = runCatching { service.getSystemService(TelecomManager::class.java)?.defaultDialerPackage }.getOrNull()
         return home + setOfNotNull(dialer, "com.android.settings", service.packageName)
     }
+}
+
+/** Process-wide state shared between the service and the reflection screen. */
+object Reflections {
+    val guard = ReassertGuard()
 }
 
 /** Whether the service is bound right now, for the in-app setup health. */
