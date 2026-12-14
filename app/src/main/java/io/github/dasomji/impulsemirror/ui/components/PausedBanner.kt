@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +33,7 @@ fun PausedBanner(untilLabel: String, modifier: Modifier = Modifier, app: String?
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Outlined.Bedtime, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
+            Icon(Icons.Outlined.Zzz, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
             Text("Paused $untilLabel", style = ImType.label, color = colors.textPrimary)
         }
         Text(

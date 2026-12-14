@@ -69,6 +69,7 @@ fun AppNavHost(container: AppContainer, openMirror: Long?, onMirrorOpened: () ->
                 onOpenMirror = { nav.navigate(Routes.mirror(it)) },
                 onAddMirror = { nav.navigate(Routes.PICKER) },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
+                iconFor = container.installedApps::icon,
                 banner = {
                     SetupBanner(rememberSetupHealth(), onFix = {
                         nav.navigate(Routes.SETUP)

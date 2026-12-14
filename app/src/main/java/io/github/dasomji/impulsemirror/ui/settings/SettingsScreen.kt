@@ -10,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -36,6 +35,7 @@ import io.github.dasomji.impulsemirror.ui.components.PauseSheet
 import io.github.dasomji.impulsemirror.ui.components.SettingsDivider
 import io.github.dasomji.impulsemirror.ui.components.SettingsRow
 import io.github.dasomji.impulsemirror.ui.components.SettingsSection
+import io.github.dasomji.impulsemirror.ui.components.Zzz
 import io.github.dasomji.impulsemirror.ui.home.HomeViewModel
 import io.github.dasomji.impulsemirror.ui.theme.Dimens
 import io.github.dasomji.impulsemirror.ui.theme.Im
@@ -91,7 +91,7 @@ fun SettingsScreen(
                         onClick = { home.resumeAll() }
                     )
                 } else {
-                    SettingsRow("Pause all reflections", icon = Icons.Outlined.Bedtime, onClick = { pausing = true })
+                    SettingsRow("Pause all reflections", icon = Icons.Outlined.Zzz, onClick = { pausing = true })
                 }
             }
             setupSection()
