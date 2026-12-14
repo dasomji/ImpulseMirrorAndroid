@@ -68,3 +68,25 @@ class StatsTest {
         assertEquals(mapOf(1L to 2, 2L to 1), counts)
     }
 }
+
+class ObservationTest {
+    private val windows = listOf(Observation.Window(at(2026, 8, 1, 9), at(2026, 8, 5, 12)), Observation.Window(at(2026, 8, 10, 8), null))
+
+    @Test
+    fun aDayIsObservedWhenAnyWindowOverlapsIt() {
+        org.junit.Assert.assertTrue(Observation.observed(day(2026, 8, 5), windows, zone))
+        org.junit.Assert.assertFalse(Observation.observed(day(2026, 8, 7), windows, zone))
+        org.junit.Assert.assertTrue(Observation.observed(day(2026, 8, 20), windows, zone))
+    }
+
+    @Test
+    fun watchingSinceIsTheOpenWindow() {
+        assertEquals(at(2026, 8, 10, 8), Observation.watchingSince(windows))
+    }
+
+    @Test
+    fun unobservedNoteCopy() {
+        assertEquals("One of these days is blank because the mirror was removed.", Observation.unobservedNote(1))
+        assertEquals(null, Observation.unobservedNote(0))
+    }
+}
