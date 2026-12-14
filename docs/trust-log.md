@@ -14,3 +14,8 @@ Precedents and actions under trust rules for ImpulseMirrorAndroid, newest last. 
 - Action: merged PRs #1–#10 (IMA-2 to IMA-11) into `main` with `--merge --match-head-commit`, each with a merge receipt on the PR and CI `check-full` green on its head (#1 was merged before the repo had any Actions run — GitHub only started PR runs once the workflow existed on `main`; its receipt records that limitation).
 - Review: Codex (gpt-6.1-sol) reviewed the whole stack; its nine findings were fixed in #10 before merging.
 - Incident: deleting `ima-2-scaffold` after merging #1 closed #2 instead of retargeting it; the branch was restored, #2 reopened and retargeted. Later merges retarget the next PR before deleting a branch.
+
+## 2026-12-14 · Feedback round merged under the same permission
+- Action: merged PRs #12–#15 (IMA-13 dictation fallback, IMA-14/15 zzz glyph and app icons, IMA-16 Mirror styles setting, IMA-17 intercept shield) with `--merge --match-head-commit`, receipts on each PR, CI `check-full` green on every head.
+- Review: Codex (gpt-6.1-sol, high) reviewed the stack; three findings (download-recognizer lifetime, stale speech callbacks, shield lifted by its own window event) were fixed before merging.
+- Note: #14 also carried a CI run cancelled by concurrency on the same commit; the merge check now ignores cancelled duplicates and still requires a green run.
