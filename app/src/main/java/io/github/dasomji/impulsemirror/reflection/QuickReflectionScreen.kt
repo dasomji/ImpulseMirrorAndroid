@@ -151,7 +151,7 @@ private fun ReflectionContent(target: TargetEntity, reachId: Long?, container: A
     }
     DisposableEffect(Unit) {
         onDispose {
-            speech.stop()
+            speech.dispose()
             if (activity?.isChangingConfigurations != true) persistDraft()
         }
     }

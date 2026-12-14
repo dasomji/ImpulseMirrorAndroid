@@ -39,6 +39,9 @@ class SpeechInput(private val context: Context, private val onText: (String) -> 
         private set
 
     private var recognizer: SpeechRecognizer? = null
+
+    /** The recognizer asked to fetch a language pack; kept alive until the screen goes, so the queued request can run. */
+    private var downloader: SpeechRecognizer? = null
     private var remaining: List<Engine> = emptyList()
     private var current: Engine? = null
 
@@ -70,8 +73,18 @@ class SpeechInput(private val context: Context, private val onText: (String) -> 
     }
 
     fun stop() {
+        // End the session synchronously: a callback already queued by the old recognizer must not start another.
+        remaining = emptyList()
+        current = null
         release()
         if (state == State.Listening || state == State.Transcribing) state = State.Idle
+    }
+
+    /** The screen is gone: also let go of a pending language-pack request. */
+    fun dispose() {
+        stop()
+        downloader?.let { runCatching { it.destroy() } }
+        downloader = null
     }
 
     fun clearNotice() {
@@ -121,7 +134,7 @@ class SpeechInput(private val context: Context, private val onText: (String) -> 
             return
         }
         recognizer = r
-        r.setRecognitionListener(listener)
+        r.setRecognitionListener(Listener(r))
         state = State.Listening
         runCatching { r.startListening(listenIntent()) }.onFailure {
             Log.w(TAG, "$engine could not start", it)
@@ -153,9 +166,14 @@ class SpeechInput(private val context: Context, private val onText: (String) -> 
         }
         if (engine == Engine.OnDevice && error in LANGUAGE_ERRORS) {
             // Offer the missing pack once per process (the system asks the user), so the private engine works next time.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !downloadOffered) {
+            val r = recognizer
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !downloadOffered && r != null && downloader == null) {
                 downloadOffered = true
-                runCatching { recognizer?.triggerModelDownload(listenIntent()) }
+                // The request is queued; destroying this recognizer now would crash it (Android 13). Hand it over.
+                if (runCatching { r.triggerModelDownload(listenIntent()) }.isSuccess) {
+                    downloader = r
+                    recognizer = null
+                }
             }
         } else if (engine != null) {
             failed += engine
@@ -164,7 +182,10 @@ class SpeechInput(private val context: Context, private val onText: (String) -> 
         next()
     }
 
-    private val listener = object : RecognitionListener {
+    /** Callbacks for one recognizer; anything it reports after it stopped being the current one is dropped. */
+    private inner class Listener(private val owner: SpeechRecognizer) : RecognitionListener {
+        private val live: Boolean get() = owner === recognizer
+
         override fun onReadyForSpeech(params: Bundle?) = Unit
 
         override fun onBeginningOfSpeech() = Unit
@@ -174,12 +195,15 @@ class SpeechInput(private val context: Context, private val onText: (String) -> 
         override fun onBufferReceived(buffer: ByteArray?) = Unit
 
         override fun onEndOfSpeech() {
-            state = State.Transcribing
+            if (live) state = State.Transcribing
         }
 
-        override fun onError(error: Int) = onEngineError(error)
+        override fun onError(error: Int) {
+            if (live) onEngineError(error)
+        }
 
         override fun onResults(results: Bundle?) {
+            if (!live) return
             val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
             release()
             if (text.isBlank()) {
