@@ -6,12 +6,13 @@ import org.junit.Test
 
 class ForegroundTrackerTest {
     private val tracked = setOf("com.reddit.frontpage")
-    private val t = ForegroundTracker("io.github.dasomji.impulsemirror").apply {
+    private val own = "io.github.dasomji.impulsemirror"
+    private val t = ForegroundTracker(own).apply {
         transparentPackages =
             ForegroundTracker.DEFAULT_TRANSPARENT + "com.google.android.inputmethod.latin"
     }
 
-    private fun feed(pkg: String?) = t.onWindowChanged(pkg) { it in tracked }
+    private fun feed(pkg: String?, ownVisit: Boolean = false) = t.onWindowChanged(pkg, ownVisit) { it in tracked }
 
     @Test
     fun opensFireOnceOnTransition() {
@@ -49,5 +50,21 @@ class ForegroundTrackerTest {
     fun untrackedAppsNeverFire() {
         assertNull(feed("com.android.chrome"))
         assertNull(feed(null))
+    }
+
+    @Test
+    fun reflectionHandsBackButOpeningTheAppIsAVisit() {
+        assertEquals("com.reddit.frontpage", feed("com.reddit.frontpage"))
+        assertNull(feed(own)) // the reflection, or a sheet over it
+        assertNull(feed("com.reddit.frontpage"))
+        assertNull(feed(own, ownVisit = true))
+        assertEquals("com.reddit.frontpage", feed("com.reddit.frontpage"))
+    }
+
+    @Test
+    fun permissionDialogsAreNotDepartures() {
+        assertEquals("com.reddit.frontpage", feed("com.reddit.frontpage"))
+        assertNull(feed("com.google.android.permissioncontroller"))
+        assertNull(feed("com.reddit.frontpage"))
     }
 }

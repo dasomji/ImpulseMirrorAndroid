@@ -17,8 +17,11 @@ class ForegroundTracker(private val ownPackage: String) {
     /**
      * Feed one window-state change. Returns the package when it is a fresh open of a tracked app, else null.
      */
-    fun onWindowChanged(packageName: String?, isTracked: (String) -> Boolean): String? {
-        if (packageName.isNullOrEmpty() || packageName == ownPackage || packageName in transparentPackages) return null
+    fun onWindowChanged(packageName: String?, ownVisit: Boolean = false, isTracked: (String) -> Boolean): String? {
+        if (packageName.isNullOrEmpty() || packageName in transparentPackages) return null
+        // Our reflection and its sheets hand back to the guarded app; opening the app itself (Home, a mirror) is a
+        // real visit, so returning to a tracked app from there counts as a new open once the cooldown has passed.
+        if (packageName == ownPackage && !ownVisit) return null
         val previous = foreground
         foreground = packageName
         return packageName.takeIf { it != previous && isTracked(it) }
@@ -27,6 +30,12 @@ class ForegroundTracker(private val ownPackage: String) {
     val current: String? get() = foreground
 
     companion object {
-        val DEFAULT_TRANSPARENT = setOf("com.android.systemui", "android")
+        /** System UI, the framework, and runtime-permission dialogs an app raises over itself. */
+        val DEFAULT_TRANSPARENT = setOf(
+            "com.android.systemui",
+            "android",
+            "com.android.permissioncontroller",
+            "com.google.android.permissioncontroller"
+        )
     }
 }

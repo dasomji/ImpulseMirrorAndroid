@@ -21,6 +21,15 @@ object AppLock {
      */
     const val GRACE_MILLIS = 10_000L
 
+    /**
+     * The unlock lives in process memory, never in saved state: when Android kills the process and later
+     * restores the activity, the app asks again.
+     */
+    @Volatile var unlocked: Boolean = false
+
+    /** When the app last left the screen, for [GRACE_MILLIS]; null while it's in use. */
+    @Volatile var leftAt: Long? = null
+
     fun isAvailable(context: Context): Boolean =
         BiometricManager.from(context).canAuthenticate(AUTHENTICATORS) == BiometricManager.BIOMETRIC_SUCCESS
 

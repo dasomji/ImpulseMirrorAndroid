@@ -43,6 +43,7 @@ fun PrivacySection(onHelp: () -> Unit) {
             if (ok) {
                 lockOn = !lockOn
                 settings.appLockEnabled = lockOn
+                AppLock.unlocked = true
             }
         }
     }

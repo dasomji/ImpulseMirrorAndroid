@@ -33,10 +33,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.dasomji.impulsemirror.domain.MirrorStats
 import io.github.dasomji.impulsemirror.domain.PausePhrase
+import io.github.dasomji.impulsemirror.interception.ReflectNotification
 import io.github.dasomji.impulsemirror.ui.components.CardDivider
 import io.github.dasomji.impulsemirror.ui.components.DailyBars
 import io.github.dasomji.impulsemirror.ui.components.DestructiveAction
@@ -73,7 +73,7 @@ fun MirrorScreen(
     var styling by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val notificationsAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+    val notificationsAllowed = ReflectNotification.canPost(context)
 
     Scaffold(
         containerColor = Im.colors.surface,
