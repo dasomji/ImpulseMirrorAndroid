@@ -55,6 +55,7 @@ import io.github.dasomji.impulsemirror.domain.MirrorStyle
 import io.github.dasomji.impulsemirror.ui.components.CardDivider
 import io.github.dasomji.impulsemirror.ui.components.ImCard
 import io.github.dasomji.impulsemirror.ui.components.MirrorMark
+import io.github.dasomji.impulsemirror.ui.components.MirrorStylePicker
 import io.github.dasomji.impulsemirror.ui.components.PrimaryAction
 import io.github.dasomji.impulsemirror.ui.components.SecondaryAction
 import io.github.dasomji.impulsemirror.ui.picker.AppPicker
@@ -173,23 +174,13 @@ private fun StyleStep(container: AppContainer, onNext: () -> Unit) {
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Header("Choose a Mirror Style", "How should the mirror ask? You can change it per app later.")
-            ImCard(Modifier.padding(horizontal = Dimens.gutter, vertical = Space.s)) {
-                MirrorStyle.entries.forEachIndexed { i, style ->
-                    if (i > 0) CardDivider(inset = Space.m)
-                    Row(
-                        Modifier.fillMaxWidth().selectable(style == chosen, role = Role.RadioButton) { chosen = style }.padding(Space.m),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Space.m)
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(style.label, style = ImType.label, color = Im.colors.textPrimary)
-                            Text(style.blurb("the app"), style = ImType.caption, color = Im.colors.textSecondary)
-                        }
-                        if (style == chosen) Icon(Icons.Outlined.Check, contentDescription = "Selected")
-                    }
-                }
-            }
+            Header("Choose a Mirror Style", "How should the mirror ask? You can change it any time in Settings → Mirror styles.")
+            MirrorStylePicker(
+                app = "the app",
+                picked = chosen,
+                onPick = { chosen = it },
+                modifier = Modifier.padding(horizontal = Dimens.gutter, vertical = Space.m)
+            )
         }
         PrimaryAction("Continue", modifier = Modifier.padding(horizontal = Dimens.gutter, vertical = Space.m)) {
             scope.launch {

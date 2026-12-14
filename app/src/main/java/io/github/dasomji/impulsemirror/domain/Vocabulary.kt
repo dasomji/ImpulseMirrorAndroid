@@ -66,3 +66,13 @@ enum class MirrorStyle(val raw: String, val label: String) {
         fun from(raw: String?): MirrorStyle = entries.firstOrNull { it.raw == raw } ?: Default
     }
 }
+
+/** Settings summary of how the mirrors ask: "2 Standard, 1 Silent", or one label when they all agree. */
+object MirrorStyles {
+    fun summary(styles: List<MirrorStyle>): String? {
+        if (styles.isEmpty()) return null
+        val counts = MirrorStyle.entries.associateWith { s -> styles.count { it == s } }.filterValues { it > 0 }
+        return counts.keys.singleOrNull()?.let { "${it.label} for every mirror" }
+            ?: counts.entries.joinToString(", ") { (style, n) -> "$n ${style.label}" }
+    }
+}

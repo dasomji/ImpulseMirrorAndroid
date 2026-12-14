@@ -1,0 +1,138 @@
+package io.github.dasomji.impulsemirror.ui.components
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.github.dasomji.impulsemirror.domain.MirrorStyle
+import io.github.dasomji.impulsemirror.ui.theme.Im
+import io.github.dasomji.impulsemirror.ui.theme.ImType
+import io.github.dasomji.impulsemirror.ui.theme.Space
+
+/** A small phone showing what a mirror style looks like when the app opens (iOS `MirrorStyleArt`). */
+@Composable
+fun MirrorStyleArt(style: MirrorStyle, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        modifier
+            .size(width = 120.dp, height = 240.dp)
+            .clearAndSetSemantics {}
+            .background(Im.colors.surface, shape)
+            .border(1.5.dp, Im.colors.textPrimary, shape)
+            .padding(horizontal = 10.dp, vertical = 12.dp)
+    ) {
+        Column(
+            Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(Modifier.padding(bottom = 6.dp).size(width = 26.dp, height = 3.dp).background(Im.colors.textTertiary, CircleShape))
+            when (style) {
+                MirrorStyle.Screen -> {
+                    Line(0.88f)
+                    Line(0.72f)
+                    Line(0.42f)
+                    Spacer(Modifier.weight(2f))
+                    Box(Modifier.size(46.dp).background(Im.colors.chip, CircleShape))
+                    Spacer(Modifier.weight(1f))
+                }
+                MirrorStyle.Notification -> {
+                    Banner()
+                    Spacer(Modifier.weight(1f))
+                }
+                MirrorStyle.Count -> {
+                    Spacer(Modifier.weight(1f))
+                    Icon(Icons.Outlined.Block, contentDescription = null, tint = Im.colors.textTertiary, modifier = Modifier.size(38.dp))
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Line(fraction: Float) {
+    Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth(fraction).height(6.dp).background(Im.colors.textPrimary, CircleShape))
+    }
+}
+
+@Composable
+private fun Banner() {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Im.colors.surfaceRaised, shape)
+            .border(1.5.dp, Im.colors.textPrimary, shape)
+            .padding(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(Modifier.size(14.dp).background(Im.colors.textPrimary, RoundedCornerShape(4.dp)))
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Bar(34.dp, Im.colors.textPrimary)
+            Box(Modifier.fillMaxWidth().height(4.dp).background(Im.colors.textTertiary, CircleShape))
+        }
+    }
+}
+
+@Composable
+private fun Bar(width: Dp, color: androidx.compose.ui.graphics.Color) {
+    Box(Modifier.width(width).height(4.dp).background(color, CircleShape))
+}
+
+/**
+ * Preview, choice and explanation of a mirror style (iOS `StylePickerView` body): the art shows [picked],
+ * segmented buttons switch it, and the blurb says what it does for [app].
+ */
+@Composable
+fun MirrorStylePicker(app: String, picked: MirrorStyle, onPick: (MirrorStyle) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Crossfade(picked, label = "style art") { MirrorStyleArt(it) }
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = Space.l)) {
+            MirrorStyle.entries.forEachIndexed { i, style ->
+                SegmentedButton(
+                    selected = style == picked,
+                    onClick = { onPick(style) },
+                    shape = SegmentedButtonDefaults.itemShape(i, MirrorStyle.entries.size),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = Im.colors.chip,
+                        activeContentColor = Im.colors.onChip,
+                        activeBorderColor = Im.colors.outline,
+                        inactiveContainerColor = Im.colors.surface,
+                        inactiveContentColor = Im.colors.textPrimary,
+                        inactiveBorderColor = Im.colors.outline
+                    )
+                ) { Text(style.label, style = ImType.label) }
+            }
+        }
+        Crossfade(picked, label = "style blurb", modifier = Modifier.fillMaxWidth().padding(top = Space.l)) {
+            Text(it.blurb(app), style = ImType.body, color = Im.colors.textSecondary, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
