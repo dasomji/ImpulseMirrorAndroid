@@ -1,0 +1,65 @@
+package io.github.dasomji.impulsemirror.data
+
+import io.github.dasomji.impulsemirror.domain.GateDecision
+import io.github.dasomji.impulsemirror.domain.InterceptionGate
+import io.github.dasomji.impulsemirror.domain.Surface
+import java.time.Instant
+import java.util.UUID
+
+/** The outcome of one foreground event of a tracked app. */
+data class InterceptOutcome(val target: TargetEntity, val decision: GateDecision, val reachId: Long?)
+
+/**
+ * Turns a tracked app's foreground event into at most one reach (iOS intent seam + `SilentOpen`):
+ * a cooldown echo records nothing, a paused or silent open records an un-intercepted reach, and a
+ * presented or notified one records an intercepted reach that the reflection later fills in.
+ */
+class ReachRecorder(private val db: AppDatabase, private val settings: Settings, private val notificationsAllowed: () -> Boolean) {
+    suspend fun onForeground(target: TargetEntity, now: Instant = Instant.now()): InterceptOutcome {
+        val decision = InterceptionGate.decide(
+            now = now,
+            lastStamp = settings.cooldownStamp(target.id),
+            globalPauseUntil = settings.globalPauseUntil,
+            appPauseUntil = settings.appPauseUntil(target.id),
+            style = target.mirrorStyle,
+            notificationsAllowed = notificationsAllowed()
+        )
+        if (decision.armsCooldown) settings.stampCooldown(target.id, now)
+        val reachId = if (decision.recordsReach) {
+            db.reaches().insert(
+                ReachEntity(
+                    uuid = UUID.randomUUID().toString(),
+                    targetId = target.id,
+                    atMillis = now.toEpochMilli(),
+                    surface = Surface.AppOpen.raw,
+                    intercepted = decision == GateDecision.Present || decision == GateDecision.Notify
+                )
+            )
+        } else {
+            null
+        }
+        return InterceptOutcome(target, decision, reachId)
+    }
+
+    /** Saves the user's words on a reach; blank text clears them (a skip). */
+    suspend fun saveReflection(reachId: Long, text: String?, inputMethod: String?) {
+        val words = text?.trim()?.takeIf { it.isNotEmpty() }
+        db.reaches().setReflection(reachId, words, if (words == null) null else inputMethod)
+    }
+
+    /** A deliberate journal entry from a mirror: never counted as a reach. */
+    suspend fun journal(targetId: Long?, text: String, inputMethod: String, now: Instant = Instant.now()): Long? {
+        val words = text.trim().takeIf { it.isNotEmpty() } ?: return null
+        return db.reaches().insert(
+            ReachEntity(
+                uuid = UUID.randomUUID().toString(),
+                targetId = targetId,
+                atMillis = now.toEpochMilli(),
+                surface = Surface.Manual.raw,
+                intercepted = false,
+                reflection = words,
+                inputMethod = inputMethod
+            )
+        )
+    }
+}
