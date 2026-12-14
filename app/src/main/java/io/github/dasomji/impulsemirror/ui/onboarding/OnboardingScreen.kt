@@ -57,6 +57,7 @@ import io.github.dasomji.impulsemirror.ui.components.ImCard
 import io.github.dasomji.impulsemirror.ui.components.MirrorMark
 import io.github.dasomji.impulsemirror.ui.components.MirrorStylePicker
 import io.github.dasomji.impulsemirror.ui.components.PrimaryAction
+import io.github.dasomji.impulsemirror.ui.components.ReflectionGuide
 import io.github.dasomji.impulsemirror.ui.components.SecondaryAction
 import io.github.dasomji.impulsemirror.ui.picker.AppPicker
 import io.github.dasomji.impulsemirror.ui.picker.PickerViewModel
@@ -72,7 +73,7 @@ import io.github.dasomji.impulsemirror.ui.theme.Space
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private enum class Step { Intro, Pick, Style, Permissions, Try }
+private enum class Step { Intro, Pick, Style, Guide, Permissions, Try }
 
 /**
  * First run (iOS `OnboardingHost`): the four-page carousel, picking apps, a mirror style, then the one
@@ -82,13 +83,20 @@ private enum class Step { Intro, Pick, Style, Permissions, Try }
 @Composable
 fun OnboardingScreen(container: AppContainer, picker: PickerViewModel, onFinished: () -> Unit) {
     var step by rememberSaveable { mutableStateOf(Step.Intro) }
-    BackHandler(enabled = step != Step.Intro) { step = Step.entries[step.ordinal - 1] }
+    // The guide only follows Standard, so Back from the permissions returns to the style choice.
+    BackHandler(enabled = step != Step.Intro) { step = if (step == Step.Permissions) Step.Style else Step.entries[step.ordinal - 1] }
     Box(Modifier.fillMaxSize().background(Im.colors.surface).statusBarsPadding().navigationBarsPadding()) {
         AnimatedContent(step, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "onboarding") { s ->
             when (s) {
                 Step.Intro -> Carousel(onStart = { step = Step.Pick })
                 Step.Pick -> PickStep(picker, onNext = { step = Step.Style })
-                Step.Style -> StyleStep(container, onNext = { step = Step.Permissions })
+                Step.Style -> StyleStep(container, onNext = { standard ->
+                    step = if (standard && !container.settings.reflectionGuideSeen) Step.Guide else Step.Permissions
+                })
+                Step.Guide -> GuideStep(onNext = {
+                    container.settings.reflectionGuideSeen = true
+                    step = Step.Permissions
+                })
                 Step.Permissions -> PermissionsStep(container, onNext = { step = Step.Try })
                 Step.Try -> TryStep(container, onFinished)
             }
@@ -169,7 +177,7 @@ private fun PickStep(picker: PickerViewModel, onNext: () -> Unit) {
 }
 
 @Composable
-private fun StyleStep(container: AppContainer, onNext: () -> Unit) {
+private fun StyleStep(container: AppContainer, onNext: (standard: Boolean) -> Unit) {
     var chosen by rememberSaveable { mutableStateOf(MirrorStyle.Default) }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
@@ -185,9 +193,21 @@ private fun StyleStep(container: AppContainer, onNext: () -> Unit) {
         PrimaryAction("Continue", modifier = Modifier.padding(horizontal = Dimens.gutter, vertical = Space.m)) {
             scope.launch {
                 container.db.targets().observeTracked().first().forEach { container.db.targets().update(it.copy(style = chosen.raw)) }
-                onNext()
+                onNext(chosen == MirrorStyle.Screen)
             }
         }
+    }
+}
+
+/** How a reflection is answered, shown once after choosing Standard. */
+@Composable
+private fun GuideStep(onNext: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Header("How a reflection works", "Each time you open a mirrored app, one question appears first. Answer it however suits you:")
+            ReflectionGuide(Modifier.padding(horizontal = Dimens.gutter, vertical = Space.m))
+        }
+        PrimaryAction("Continue", modifier = Modifier.padding(horizontal = Dimens.gutter, vertical = Space.m), onClick = onNext)
     }
 }
 

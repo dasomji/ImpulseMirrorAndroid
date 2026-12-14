@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -263,7 +264,19 @@ private fun ReflectionContent(target: TargetEntity, reachId: Long?, container: A
             return@Column
         }
         Prompt(ReflectionCopy.prompt(app))
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        // The empty space is the writing surface: a tap there opens the keyboard, as the keyboard button does.
+        val canStartTyping = !showField && !listening && !transcribing
+        Box(
+            Modifier.weight(1f).fillMaxWidth().clickable(
+                enabled = canStartTyping,
+                onClickLabel = "Type instead",
+                interactionSource = null,
+                indication = null
+            ) {
+                speech.clearNotice()
+                typing = true
+            }
+        ) {
             if (showField && !transcribing) {
                 AnswerField(draft, autoFocus = typing && !hasText) {
                     draft = it

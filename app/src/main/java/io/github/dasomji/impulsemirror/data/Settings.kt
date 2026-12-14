@@ -28,6 +28,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean(KEY_AWAITING_ACCESS, false)
         set(value) = prefs.edit().putBoolean(KEY_AWAITING_ACCESS, value).apply()
 
+    /** Whether the user has seen how to answer a reflection (shown the first time they choose Standard). */
+    var reflectionGuideSeen: Boolean
+        get() = prefs.getBoolean(KEY_REFLECTION_GUIDE, false)
+        set(value) = prefs.edit().putBoolean(KEY_REFLECTION_GUIDE, value).apply()
+
     var globalPauseUntil: Instant?
         get() = instant(KEY_PAUSE)
         set(value) = putInstant(KEY_PAUSE, value)
@@ -66,5 +71,6 @@ class Settings(context: Context) {
         const val KEY_APP_LOCK = "appLock.enabled"
         const val KEY_PAUSE = "pause.global"
         const val KEY_AWAITING_ACCESS = "setup.awaitingAccessibility"
+        const val KEY_REFLECTION_GUIDE = "guide.reflectionSeen"
     }
 }
