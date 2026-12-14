@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Runs check:fast against the staged index (repo-contract V3). Install: scripts/install-hooks.sh
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+# Exported whenever the working tree differs from the index (unstaged edits or untracked files), so neither can
+# mask staged content; a clean tree is checked in place, which keeps Gradle's incremental build.
+dirty="$(git diff --name-only; git ls-files --others --exclude-standard)"
+if [ -n "$dirty" ]; then
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  git checkout-index --all --prefix="$tmp/"
+  CHECK_DIR="$tmp" "$root/scripts/check.sh" fast
+else
+  "$root/scripts/check.sh" fast
+fi
