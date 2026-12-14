@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.dasomji.impulsemirror.AppInfo
 import io.github.dasomji.impulsemirror.BuildConfig
+import io.github.dasomji.impulsemirror.domain.MirrorStyles
 import io.github.dasomji.impulsemirror.domain.PausePhrase
 import io.github.dasomji.impulsemirror.ui.components.PauseSheet
 import io.github.dasomji.impulsemirror.ui.components.SettingsDivider
@@ -50,6 +52,7 @@ fun SettingsScreen(
     home: HomeViewModel,
     onBack: () -> Unit,
     onMirrors: () -> Unit,
+    onStyles: () -> Unit,
     setupSection: @Composable () -> Unit = {},
     privacySection: @Composable () -> Unit = {}
 ) {
@@ -81,6 +84,13 @@ fun SettingsScreen(
         ) {
             SettingsSection("Mirrors") {
                 SettingsRow("Your mirrors", icon = Icons.Outlined.Apps, subtitle = "Choose which apps to reflect on", onClick = onMirrors)
+                SettingsDivider()
+                SettingsRow(
+                    "Mirror styles",
+                    icon = Icons.Outlined.Contrast,
+                    subtitle = MirrorStyles.summary(state.rows.map { it.target.mirrorStyle }) ?: "How each mirror asks",
+                    onClick = onStyles
+                )
                 SettingsDivider()
                 val until = state.globalPauseUntil
                 if (until != null) {
