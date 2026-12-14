@@ -1,5 +1,6 @@
 package io.github.dasomji.impulsemirror.ui.home
 
+import android.graphics.drawable.Drawable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +15,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -55,6 +55,7 @@ import io.github.dasomji.impulsemirror.ui.components.PausedBanner
 import io.github.dasomji.impulsemirror.ui.components.PrimaryAction
 import io.github.dasomji.impulsemirror.ui.components.SectionLabel
 import io.github.dasomji.impulsemirror.ui.components.StatHeadline
+import io.github.dasomji.impulsemirror.ui.components.Zzz
 import io.github.dasomji.impulsemirror.ui.theme.Dimens
 import io.github.dasomji.impulsemirror.ui.theme.Im
 import io.github.dasomji.impulsemirror.ui.theme.ImType
@@ -71,6 +72,7 @@ fun HomeScreen(
     onOpenMirror: (Long) -> Unit,
     onAddMirror: () -> Unit,
     onSettings: () -> Unit,
+    iconFor: (String) -> Drawable? = { null },
     banner: @Composable () -> Unit = {}
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -103,7 +105,7 @@ fun HomeScreen(
                     }
                     IconButton(onClick = {
                         pausingAll = true
-                    }) { Icon(Icons.Outlined.Bedtime, contentDescription = "Pause all reflections") }
+                    }) { Icon(Icons.Outlined.Zzz, contentDescription = "Pause all reflections") }
                     IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
                 }
             )
@@ -153,6 +155,7 @@ fun HomeScreen(
                 state.rows.forEach { row ->
                     MirrorRow(
                         row = row,
+                        icon = remember(row.target.packageName) { iconFor(row.target.packageName) },
                         day = selected?.day,
                         showingToday = showingToday,
                         describe = describe,
@@ -185,6 +188,7 @@ fun HomeScreen(
 @Composable
 private fun MirrorRow(
     row: MirrorRowState,
+    icon: Drawable?,
     day: java.time.LocalDate?,
     showingToday: Boolean,
     describe: (java.time.Instant) -> String,
@@ -200,7 +204,7 @@ private fun MirrorRow(
     Box {
         AppRow(
             name = name,
-            icon = null,
+            icon = icon,
             detail = detail,
             modifier = Modifier
                 .combinedClickable(

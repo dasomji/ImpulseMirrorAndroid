@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +48,7 @@ import io.github.dasomji.impulsemirror.ui.components.PrimaryAction
 import io.github.dasomji.impulsemirror.ui.components.SectionLabel
 import io.github.dasomji.impulsemirror.ui.components.SettingsRow
 import io.github.dasomji.impulsemirror.ui.components.StatHeadline
+import io.github.dasomji.impulsemirror.ui.components.Zzz
 import io.github.dasomji.impulsemirror.ui.components.relativeTime
 import io.github.dasomji.impulsemirror.ui.theme.Dimens
 import io.github.dasomji.impulsemirror.ui.theme.Im
@@ -87,7 +87,7 @@ fun MirrorScreen(
                     if (state.pausedUntil == null) {
                         IconButton(onClick = {
                             pausing = true
-                        }) { Icon(Icons.Outlined.Bedtime, contentDescription = "Pause $app reflections") }
+                        }) { Icon(Icons.Outlined.Zzz, contentDescription = "Pause $app reflections") }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
