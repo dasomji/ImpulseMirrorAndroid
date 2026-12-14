@@ -18,11 +18,14 @@ import io.github.dasomji.impulsemirror.ui.mirror.JournalScreen
 import io.github.dasomji.impulsemirror.ui.mirror.JournalViewModel
 import io.github.dasomji.impulsemirror.ui.mirror.MirrorScreen
 import io.github.dasomji.impulsemirror.ui.mirror.MirrorViewModel
+import io.github.dasomji.impulsemirror.ui.picker.PickerScreen
+import io.github.dasomji.impulsemirror.ui.picker.PickerViewModel
 import io.github.dasomji.impulsemirror.ui.settings.SettingsScreen
 
 object Routes {
     const val HOME = "home"
     const val SETTINGS = "settings"
+    const val PICKER = "picker"
     const val MIRROR = "mirror/{id}"
     const val JOURNAL = "journal/{id}"
 
@@ -48,12 +51,16 @@ fun AppNavHost(container: AppContainer, openMirror: Long?, onMirrorOpened: () ->
             HomeScreen(
                 vm = home,
                 onOpenMirror = { nav.navigate(Routes.mirror(it)) },
-                onAddMirror = {},
+                onAddMirror = { nav.navigate(Routes.PICKER) },
                 onSettings = { nav.navigate(Routes.SETTINGS) }
             )
         }
         composable(Routes.SETTINGS) {
-            SettingsScreen(home = home, onBack = { nav.popBackStack() }, onMirrors = {})
+            SettingsScreen(home = home, onBack = { nav.popBackStack() }, onMirrors = { nav.navigate(Routes.PICKER) })
+        }
+        composable(Routes.PICKER) {
+            val vm: PickerViewModel = viewModel { PickerViewModel(container, context) }
+            PickerScreen(vm, onDone = { nav.popBackStack() })
         }
         composable(Routes.MIRROR, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
             val id = entry.arguments!!.getLong("id")
