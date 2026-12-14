@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.key
 import io.github.dasomji.impulsemirror.MainActivity
 import io.github.dasomji.impulsemirror.container
+import io.github.dasomji.impulsemirror.data.TargetEntity
 import io.github.dasomji.impulsemirror.interception.Reflections
 import io.github.dasomji.impulsemirror.ui.theme.ImpulseMirrorTheme
 
@@ -30,6 +31,12 @@ class ReflectionActivity : ComponentActivity() {
     }
 
     private var shownReach: Long? = null
+
+    override fun onResume() {
+        super.onResume()
+        // After the first traversal: the shield over the guarded app can come off.
+        window.decorView.post { Reflections.onReflectionShown?.invoke() }
+    }
 
     override fun onDestroy() {
         if (isFinishing) shownReach?.let(Reflections.guard::resolved)
@@ -55,6 +62,7 @@ class ReflectionActivity : ComponentActivity() {
                     QuickReflectionScreen(
                         targetId = targetId,
                         reachId = reachId,
+                        preview = preview(intent, targetId),
                         container = container,
                         actions = actions
                     )
@@ -95,10 +103,23 @@ class ReflectionActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_TARGET = "targetId"
         private const val EXTRA_REACH = "reachId"
+        private const val EXTRA_PACKAGE = "packageName"
+        private const val EXTRA_NAME = "displayName"
 
         fun intent(context: Context, targetId: Long, reachId: Long?): Intent = Intent(context, ReflectionActivity::class.java)
             .putExtra(EXTRA_TARGET, targetId)
             .apply { if (reachId != null) putExtra(EXTRA_REACH, reachId) }
+
+        /** Carries the app's name and package too, so the first frame is the question, not a blank wait for the database. */
+        fun intent(context: Context, target: TargetEntity, reachId: Long): Intent = intent(context, target.id, reachId)
+            .putExtra(EXTRA_PACKAGE, target.packageName)
+            .putExtra(EXTRA_NAME, target.displayName)
+
+        private fun preview(intent: Intent, targetId: Long): TargetEntity? {
+            val pkg = intent.getStringExtra(EXTRA_PACKAGE) ?: return null
+            val name = intent.getStringExtra(EXTRA_NAME) ?: return null
+            return TargetEntity(id = targetId, packageName = pkg, displayName = name, trackedSince = 0)
+        }
     }
 }
 

@@ -14,6 +14,7 @@ import io.github.dasomji.impulsemirror.domain.ForegroundTracker
 import io.github.dasomji.impulsemirror.domain.GateDecision
 import io.github.dasomji.impulsemirror.domain.ReassertGuard
 import io.github.dasomji.impulsemirror.reflection.ReflectionActivity
+import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +31,7 @@ import kotlinx.coroutines.launch
 class MirrorAccessibilityService : AccessibilityService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var tracker: ForegroundTracker
+    private lateinit var shield: Shield
 
     @Volatile private var tracked: Map<String, TargetEntity> = emptyMap()
     private var neverIntercept: Set<String> = emptySet()
@@ -37,6 +39,8 @@ class MirrorAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         tracker = ForegroundTracker(packageName)
+        shield = Shield(this)
+        Reflections.onReflectionShown = { shield.hide(Shield.SETTLE_MILLIS) }
         refreshTransparentPackages()
         neverIntercept = NeverIntercept.packages(this)
         container.db.targets().observeTracked()
@@ -55,6 +59,7 @@ class MirrorAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString()
         // The class name isn't reported for every window, so the app's own "Home is on screen" flag backs it up.
         val ownVisit = event.className?.toString() == MainActivity::class.java.name || MainActivity.started
+        if (shield.isUp) liftShieldFor(pkg, event.className?.toString())
         val opened = tracker.onWindowChanged(pkg, ownVisit) { it in tracked && it !in neverIntercept }
         if (opened == null) {
             Reflections.guard.reassert(pkg, System.currentTimeMillis())?.let { reassert(it) }
@@ -62,19 +67,40 @@ class MirrorAccessibilityService : AccessibilityService() {
         }
         val target = tracked[opened] ?: return
         if (isLockedOrInCall()) return
-        scope.launch { runCatching { handleOpen(target) } }
+        // Decide now, inside the callback: pause, cooldown and style are all in memory or preferences.
+        val now = Instant.now()
+        val decision = runCatching { container.recorder.decide(target, now) }.getOrNull() ?: return
+        if (decision == GateDecision.Present) shield.show(target.packageName)
+        scope.launch {
+            runCatching { handleOpen(target, decision, now) }.onFailure { shield.hide() }
+        }
     }
 
-    private suspend fun handleOpen(target: TargetEntity) {
-        val outcome = container.recorder.onForeground(target)
-        val reachId = outcome.reachId ?: return
+    /**
+     * The reflection is on screen (let it draw), or the user went somewhere else: the shield comes off. Our other
+     * windows — the shield itself reports one — don't count; the reflection also signals directly when it resumes.
+     */
+    private fun liftShieldFor(pkg: String?, className: String?) {
+        when (pkg) {
+            packageName -> if (className == ReflectionActivity::class.java.name) shield.hide(Shield.SETTLE_MILLIS)
+            shield.covering, null -> Unit
+            in tracker.transparentPackages -> Unit
+            else -> shield.hide()
+        }
+    }
+
+    private suspend fun handleOpen(target: TargetEntity, decision: GateDecision, now: Instant) {
+        val outcome = container.recorder.record(target, decision, now)
+        val reachId = outcome.reachId ?: return shield.hide()
         when (outcome.decision) {
             GateDecision.Present -> {
                 Reflections.guard.shown(ReassertGuard.Shown(target.packageName, target.id, reachId, System.currentTimeMillis()))
-                startActivity(
-                    ReflectionActivity.intent(this, targetId = target.id, reachId = reachId)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                )
+                runCatching {
+                    startActivity(
+                        ReflectionActivity.intent(this, target = target, reachId = reachId)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                    )
+                }.onFailure { shield.hide() }
             }
             // Nothing reached the user (channel blocked, permission revoked meanwhile): record it as unasked.
             GateDecision.Notify -> if (!ReflectNotification.post(
@@ -85,7 +111,7 @@ class MirrorAccessibilityService : AccessibilityService() {
             ) {
                 container.db.reaches().setIntercepted(reachId, false)
             }
-            is GateDecision.Silent -> Unit
+            is GateDecision.Silent -> shield.hide()
         }
     }
 
@@ -121,6 +147,8 @@ class MirrorAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        Reflections.onReflectionShown = null
+        if (::shield.isInitialized) shield.hide()
         ServiceStatus.connected.value = false
         scope.cancel()
         super.onDestroy()
@@ -139,6 +167,9 @@ object NeverIntercept {
 /** Process-wide state shared between the service and the reflection screen. */
 object Reflections {
     val guard = ReassertGuard()
+
+    /** Set by the running service: the reflection is on screen, so its shield can come off. Main thread only. */
+    @Volatile var onReflectionShown: (() -> Unit)? = null
 }
 
 /** Whether the service is bound right now, for the in-app setup health. */

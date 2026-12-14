@@ -92,9 +92,16 @@ import kotlinx.coroutines.launch
  * buttons, or skipped. With a [reachId] it is an intercept; without one it is a journal entry from a mirror.
  */
 @Composable
-fun QuickReflectionScreen(targetId: Long, reachId: Long?, container: AppContainer, actions: ReflectionActions) {
-    var target by remember { mutableStateOf<TargetEntity?>(null) }
-    LaunchedEffect(targetId) { target = container.db.targets().get(targetId) }
+fun QuickReflectionScreen(
+    targetId: Long,
+    reachId: Long?,
+    container: AppContainer,
+    actions: ReflectionActions,
+    preview: TargetEntity? = null
+) {
+    // The intercept carries the app's name, so the question is on the first frame; the stored row replaces it.
+    var target by remember { mutableStateOf(preview) }
+    LaunchedEffect(targetId) { container.db.targets().get(targetId)?.let { target = it } }
     val t = target
     Box(Modifier.fillMaxSize().background(Im.colors.surface)) {
         if (t != null) ReflectionContent(t, reachId, container, actions)

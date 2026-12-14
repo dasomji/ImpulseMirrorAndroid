@@ -15,7 +15,14 @@ data class InterceptOutcome(val target: TargetEntity, val decision: GateDecision
  * presented or notified one records an intercepted reach that the reflection later fills in.
  */
 class ReachRecorder(private val db: AppDatabase, private val settings: Settings, private val notificationsAllowed: () -> Boolean) {
-    suspend fun onForeground(target: TargetEntity, now: Instant = Instant.now()): InterceptOutcome {
+    suspend fun onForeground(target: TargetEntity, now: Instant = Instant.now()): InterceptOutcome =
+        record(target, decide(target, now), now)
+
+    /**
+     * The gate's decision for this open, arming the cooldown when it should. Synchronous (preferences only),
+     * so the service can act on it within the accessibility callback, before anything touches the database.
+     */
+    fun decide(target: TargetEntity, now: Instant = Instant.now()): GateDecision {
         val decision = InterceptionGate.decide(
             now = now,
             lastStamp = settings.cooldownStamp(target.id),
@@ -25,6 +32,11 @@ class ReachRecorder(private val db: AppDatabase, private val settings: Settings,
             notificationsAllowed = notificationsAllowed()
         )
         if (decision.armsCooldown) settings.stampCooldown(target.id, now)
+        return decision
+    }
+
+    /** Records the reach [decision] calls for, if any. */
+    suspend fun record(target: TargetEntity, decision: GateDecision, now: Instant = Instant.now()): InterceptOutcome {
         val reachId = if (decision.recordsReach) {
             db.reaches().insert(
                 ReachEntity(
