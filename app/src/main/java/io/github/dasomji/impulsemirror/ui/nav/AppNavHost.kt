@@ -1,7 +1,11 @@
 package io.github.dasomji.impulsemirror.ui.nav
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -12,6 +16,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.dasomji.impulsemirror.AppContainer
 import io.github.dasomji.impulsemirror.reflection.ReflectionActivity
+import io.github.dasomji.impulsemirror.ui.components.SettingsRow
+import io.github.dasomji.impulsemirror.ui.components.SettingsSection
 import io.github.dasomji.impulsemirror.ui.home.HomeScreen
 import io.github.dasomji.impulsemirror.ui.home.HomeViewModel
 import io.github.dasomji.impulsemirror.ui.mirror.JournalScreen
@@ -21,11 +27,18 @@ import io.github.dasomji.impulsemirror.ui.mirror.MirrorViewModel
 import io.github.dasomji.impulsemirror.ui.picker.PickerScreen
 import io.github.dasomji.impulsemirror.ui.picker.PickerViewModel
 import io.github.dasomji.impulsemirror.ui.settings.SettingsScreen
+import io.github.dasomji.impulsemirror.ui.setup.SetupBanner
+import io.github.dasomji.impulsemirror.ui.setup.SetupScreen
+import io.github.dasomji.impulsemirror.ui.setup.rememberSetupHealth
+import io.github.dasomji.impulsemirror.ui.setup.setupSummary
+import io.github.dasomji.impulsemirror.ui.theme.Im
+import io.github.dasomji.impulsemirror.ui.theme.Space
 
 object Routes {
     const val HOME = "home"
     const val SETTINGS = "settings"
     const val PICKER = "picker"
+    const val SETUP = "setup"
     const val MIRROR = "mirror/{id}"
     const val JOURNAL = "journal/{id}"
 
@@ -52,11 +65,35 @@ fun AppNavHost(container: AppContainer, openMirror: Long?, onMirrorOpened: () ->
                 vm = home,
                 onOpenMirror = { nav.navigate(Routes.mirror(it)) },
                 onAddMirror = { nav.navigate(Routes.PICKER) },
-                onSettings = { nav.navigate(Routes.SETTINGS) }
+                onSettings = { nav.navigate(Routes.SETTINGS) },
+                banner = {
+                    SetupBanner(rememberSetupHealth(), onFix = {
+                        nav.navigate(Routes.SETUP)
+                    }, Modifier.padding(top = Space.s, bottom = Space.m))
+                }
             )
         }
         composable(Routes.SETTINGS) {
-            SettingsScreen(home = home, onBack = { nav.popBackStack() }, onMirrors = { nav.navigate(Routes.PICKER) })
+            SettingsScreen(
+                home = home,
+                onBack = { nav.popBackStack() },
+                onMirrors = { nav.navigate(Routes.PICKER) },
+                setupSection = {
+                    val health = rememberSetupHealth()
+                    SettingsSection("Setup") {
+                        SettingsRow(
+                            "Setup & permissions",
+                            icon = Icons.Outlined.Tune,
+                            subtitle = setupSummary(health),
+                            tint = if (health.ready) Im.colors.textPrimary else Im.colors.destructive,
+                            onClick = { nav.navigate(Routes.SETUP) }
+                        )
+                    }
+                }
+            )
+        }
+        composable(Routes.SETUP) {
+            SetupScreen(onBack = { nav.popBackStack() })
         }
         composable(Routes.PICKER) {
             val vm: PickerViewModel = viewModel { PickerViewModel(container, context) }
@@ -65,7 +102,17 @@ fun AppNavHost(container: AppContainer, openMirror: Long?, onMirrorOpened: () ->
         composable(Routes.MIRROR, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
             val id = entry.arguments!!.getLong("id")
             val vm: MirrorViewModel = viewModel { MirrorViewModel(container, id) }
-            MirrorScreen(vm, onBack = { nav.popBackStack() }, onJournal = { nav.navigate(Routes.journal(id)) }, onWrite = { write(id) })
+            MirrorScreen(
+                vm,
+                onBack = { nav.popBackStack() },
+                onJournal = { nav.navigate(Routes.journal(id)) },
+                onWrite = { write(id) },
+                banner = {
+                    SetupBanner(rememberSetupHealth(), onFix = {
+                        nav.navigate(Routes.SETUP)
+                    }, Modifier.padding(top = Space.s, bottom = Space.m))
+                }
+            )
         }
         composable(Routes.JOURNAL, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
             val id = entry.arguments!!.getLong("id")
