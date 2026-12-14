@@ -38,7 +38,7 @@ private val answers = listOf(
         "The mirror didn't appear",
         "Check Setup & permissions first: Accessibility must say Working. If you left the app and came back within " +
             "${CooldownWindow.seconds} seconds, the mirror lets you through on purpose, the same as on iPhone. Pauses " +
-            "(the moon) also let apps through while still counting them."
+            "(the zzz button) also let apps through while still counting them."
     ),
     Answer(
         "It worked, then stopped",
@@ -54,6 +54,12 @@ private val answers = listOf(
         "Is anything sent anywhere?",
         "No. The app has no internet permission, so it can't send anything. Spoken reflections use Android's " +
             "on-device recognizer where available. Export is the only way data leaves, and you choose where it goes."
+    ),
+    Answer(
+        "The buttons on the reflection screen",
+        "The big round button records your reason. The speech-bubble button is Quick Reflect: a few short " +
+            "questions you answer with a tap. The keyboard button, or a tap on the empty space, lets you type. " +
+            "Skip & Open always lets you through; the visit still counts."
     ),
     Answer(
         "What counts as a reach?",

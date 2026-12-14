@@ -16,11 +16,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import io.github.dasomji.impulsemirror.container
 import io.github.dasomji.impulsemirror.domain.MirrorStyle
 import io.github.dasomji.impulsemirror.ui.components.DestructiveAction
 import io.github.dasomji.impulsemirror.ui.components.MirrorStylePicker
 import io.github.dasomji.impulsemirror.ui.components.OutlineAction
 import io.github.dasomji.impulsemirror.ui.components.PrimaryAction
+import io.github.dasomji.impulsemirror.ui.components.ReflectionGuide
 import io.github.dasomji.impulsemirror.ui.components.SecondaryAction
 import io.github.dasomji.impulsemirror.ui.theme.Dimens
 import io.github.dasomji.impulsemirror.ui.theme.Im
@@ -43,6 +46,8 @@ fun StyleSheet(
     onPick: (MirrorStyle) -> Unit
 ) {
     var picked by rememberSaveable(current) { mutableStateOf(current) }
+    val settings = LocalContext.current.container.settings
+    var guiding by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -52,6 +57,22 @@ fun StyleSheet(
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter).padding(bottom = Space.xl)
         ) {
+            // The first time someone chooses Standard, show how a reflection is answered before closing.
+            if (guiding) {
+                Text("How a reflection works", style = ImType.headline)
+                Text(
+                    "Each time you open $app, one question appears first. Answer it however suits you:",
+                    style = ImType.body,
+                    color = Im.colors.textSecondary,
+                    modifier = Modifier.padding(top = Space.xs, bottom = Space.l)
+                )
+                ReflectionGuide()
+                PrimaryAction("Got it", modifier = Modifier.padding(top = Space.xl)) {
+                    settings.reflectionGuideSeen = true
+                    onPick(picked)
+                }
+                return@Column
+            }
             Text(title, style = ImType.headline)
             Text(
                 "You can change it any time.",
@@ -75,7 +96,9 @@ fun StyleSheet(
                 color = Im.colors.textSecondary,
                 modifier = Modifier.padding(top = Space.l)
             )
-            PrimaryAction("Done", modifier = Modifier.padding(top = Space.l)) { onPick(picked) }
+            PrimaryAction("Done", modifier = Modifier.padding(top = Space.l)) {
+                if (picked == MirrorStyle.Screen && !settings.reflectionGuideSeen) guiding = true else onPick(picked)
+            }
         }
     }
 }
