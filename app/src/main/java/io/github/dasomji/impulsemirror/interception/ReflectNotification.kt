@@ -37,7 +37,16 @@ object ReflectNotification {
         }
     }
 
-    fun post(context: Context, target: TargetEntity, reachId: Long) {
+    /** Whether a prompt would actually be shown: app notifications on and our channel not blocked. */
+    fun canPost(context: Context): Boolean {
+        val nm = NotificationManagerCompat.from(context)
+        if (!nm.areNotificationsEnabled()) return false
+        ensureChannel(context)
+        return nm.getNotificationChannelCompat(CHANNEL)?.importance != NotificationManagerCompat.IMPORTANCE_NONE
+    }
+
+    /** Posts the prompt; false when it couldn't be shown. */
+    fun post(context: Context, target: TargetEntity, reachId: Long): Boolean {
         ensureChannel(context)
         val notificationId = reachId.toInt()
         val replyIntent = PendingIntent.getBroadcast(
@@ -67,11 +76,13 @@ object ReflectNotification {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
         val nm = NotificationManagerCompat.from(context)
-        if (!nm.areNotificationsEnabled()) return
-        try {
+        if (!canPost(context)) return false
+        return try {
             nm.notify(notificationId, notification)
+            true
         } catch (_: SecurityException) {
-            // Permission revoked between the check and the post: the reach stays counted, unasked.
+            // Permission revoked between the check and the post.
+            false
         }
     }
 

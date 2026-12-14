@@ -12,7 +12,67 @@ recorded in [`docs/adr/`](docs/adr). For the iOS and macOS apps, the website and
 the original design history, see the
 [original project](https://github.com/crs48/impulse-mirror).
 
-> Work in progress — see the build instructions below once the first release lands.
+## What it does
+
+- **A mirror before the apps you pick.** Open one of them and Impulse Mirror asks
+  what brought you there. Type, speak, tap a guided answer, or skip straight in.
+- **Your mirror.** Each app gets a page with how often you reached for it today,
+  the last two weeks, the hours you reach for it most, and your own words.
+- **Three styles per app.** Standard (the full screen), Minimal (a notification
+  you can answer in place) or Silent (it only counts).
+- **Pause** everything or one app for an hour, until tomorrow, or until you resume.
+- **Private by construction.** No internet permission, no accounts, no analytics.
+  Optional app lock, and an export in the same JSON format as the iPhone app.
+
+## Install
+
+Impulse Mirror isn't on Google Play. Install the APK directly:
+
+1. Get the APK (a release build, or the `app-debug` artifact of the latest
+   [CI run](https://github.com/dasomji/ImpulseMirrorAndroid/actions)) onto your phone.
+2. Open it and allow your browser or file manager to install unknown apps when
+   Android asks.
+3. Open Impulse Mirror and follow the setup. It takes about a minute:
+   pick your apps, choose a style, then turn on **Accessibility access**. The app
+   opens the right settings page and brings you back when it's on.
+
+**"Restricted setting" on Android 13 and newer.** Android blocks accessibility
+for apps installed from a file until you allow it. If the switch is greyed out:
+open **App info** for Impulse Mirror (the setup screen has a button), tap **⋮**
+in the top right, choose **Allow restricted settings**, confirm, and turn the
+switch on again.
+
+**Keep it running.** Some phones stop background services to save battery. Set
+Impulse Mirror's battery usage to **Unrestricted** (the setup screen offers it),
+and on Xiaomi, Huawei, Oppo, Vivo, OnePlus or Samsung check
+[dontkillmyapp.com](https://dontkillmyapp.com/) for your model.
+
+You can check every permission later in **Settings → Setup & permissions**.
+
+### Why Accessibility?
+
+It's the only way Android lets one app notice another app opening. Impulse
+Mirror subscribes to window changes only, can't read screen content
+(`canRetrieveWindowContent="false"`), and has no internet permission, so nothing
+it sees can leave your phone. Details in
+[`docs/adr/0001-interception-mechanism.md`](docs/adr/0001-interception-mechanism.md).
+
+## Build from source
+
+Requirements: JDK 17 or newer and the Android SDK (platform 37.2, build tools 37).
+
+```sh
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+scripts/check.sh full          # format, unit tests, lint, debug + release builds
+```
+
+Contributor notes live in [`AGENTS.md`](AGENTS.md) and [`docs/agents/`](docs/agents).
+
+## Differences from the iPhone app
+
+Website mirrors, the Mac app, Siri and Shortcuts, the weekly review and research
+sharing are not part of this port. The full list and the reasons are in
+[`docs/adr/0004-port-scope.md`](docs/adr/0004-port-scope.md).
 
 ## License
 

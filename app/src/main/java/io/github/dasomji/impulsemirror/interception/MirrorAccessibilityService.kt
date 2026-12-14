@@ -53,7 +53,9 @@ class MirrorAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || !::tracker.isInitialized) return
         val pkg = event.packageName?.toString()
-        val opened = tracker.onWindowChanged(pkg) { it in tracked && it !in neverIntercept }
+        // The class name isn't reported for every window, so the app's own "Home is on screen" flag backs it up.
+        val ownVisit = event.className?.toString() == MainActivity::class.java.name || MainActivity.started
+        val opened = tracker.onWindowChanged(pkg, ownVisit) { it in tracked && it !in neverIntercept }
         if (opened == null) {
             Reflections.guard.reassert(pkg, System.currentTimeMillis())?.let { reassert(it) }
             return
@@ -74,7 +76,15 @@ class MirrorAccessibilityService : AccessibilityService() {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
                 )
             }
-            GateDecision.Notify -> ReflectNotification.post(this, target, reachId)
+            // Nothing reached the user (channel blocked, permission revoked meanwhile): record it as unasked.
+            GateDecision.Notify -> if (!ReflectNotification.post(
+                    this,
+                    target,
+                    reachId
+                )
+            ) {
+                container.db.reaches().setIntercepted(reachId, false)
+            }
             is GateDecision.Silent -> Unit
         }
     }

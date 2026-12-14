@@ -2,11 +2,11 @@ package io.github.dasomji.impulsemirror
 
 import android.app.Application
 import android.content.Context
-import androidx.core.app.NotificationManagerCompat
 import io.github.dasomji.impulsemirror.data.AppDatabase
 import io.github.dasomji.impulsemirror.data.InstalledApps
 import io.github.dasomji.impulsemirror.data.ReachRecorder
 import io.github.dasomji.impulsemirror.data.Settings
+import io.github.dasomji.impulsemirror.interception.ReflectNotification
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,7 +16,7 @@ class AppContainer(context: Context) {
     val db: AppDatabase = AppDatabase.build(context)
     val settings = Settings(context)
     val installedApps = InstalledApps(context)
-    val recorder = ReachRecorder(db, settings) { NotificationManagerCompat.from(context).areNotificationsEnabled() }
+    val recorder = ReachRecorder(db, settings) { ReflectNotification.canPost(context) }
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 }
 

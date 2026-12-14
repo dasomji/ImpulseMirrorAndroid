@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.key
 import io.github.dasomji.impulsemirror.MainActivity
 import io.github.dasomji.impulsemirror.container
 import io.github.dasomji.impulsemirror.interception.Reflections
@@ -49,12 +50,15 @@ class ReflectionActivity : ComponentActivity() {
         shownReach = reachId
         setContent {
             ImpulseMirrorTheme {
-                QuickReflectionScreen(
-                    targetId = targetId,
-                    reachId = reachId,
-                    container = container,
-                    actions = actions
-                )
+                // A different request gets fresh state; the outgoing one keeps its words (see persistDraft).
+                key(targetId, reachId) {
+                    QuickReflectionScreen(
+                        targetId = targetId,
+                        reachId = reachId,
+                        container = container,
+                        actions = actions
+                    )
+                }
             }
         }
     }

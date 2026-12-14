@@ -3,6 +3,7 @@ package io.github.dasomji.impulsemirror.reflection
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -113,6 +114,9 @@ private fun ReflectionContent(target: TargetEntity, reachId: Long?, container: A
     var usedVoice by rememberSaveable { mutableStateOf(false) }
     var usedGuided by rememberSaveable { mutableStateOf(false) }
     var saved by rememberSaveable { mutableStateOf(false) }
+    // Set synchronously the moment words are handed to the store, so no path writes them twice.
+    var submitted by rememberSaveable { mutableStateOf(false) }
+    val activity = LocalActivity.current
     var openFailed by rememberSaveable { mutableStateOf(false) }
     var reachesToday by rememberSaveable { mutableIntStateOf(0) }
     var guided by remember { mutableStateOf<GuidedAnswers?>(null) }
@@ -123,7 +127,32 @@ private fun ReflectionContent(target: TargetEntity, reachId: Long?, container: A
             usedVoice = true
         }
     }
-    DisposableEffect(Unit) { onDispose { speech.stop() } }
+
+    /**
+     * Keeps words the user already gave when they leave without tapping Save (Back, ✕, or another reflection
+     * replacing this one), as iOS does. Runs in the app scope so it outlives this screen.
+     */
+    fun persistDraft() {
+        val text = draft
+        if (submitted || saved || text.isBlank()) return
+        submitted = true
+        val method = InputMethod.resolve(voice = usedVoice, keyboard = usedKeyboard, guided = usedGuided).raw
+        container.appScope.launch {
+            if (reachId ==
+                null
+            ) {
+                container.recorder.journal(target.id, text, method)
+            } else {
+                container.recorder.saveReflection(reachId, text, method)
+            }
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            speech.stop()
+            if (activity?.isChangingConfigurations != true) persistDraft()
+        }
+    }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) speech.start()
     }
@@ -147,6 +176,8 @@ private fun ReflectionContent(target: TargetEntity, reachId: Long?, container: A
     }
 
     fun save() {
+        if (submitted) return
+        submitted = true
         scope.launch {
             if (isJournal) {
                 container.recorder.journal(target.id, draft, inputMethod)
@@ -171,6 +202,7 @@ private fun ReflectionContent(target: TargetEntity, reachId: Long?, container: A
     // Predictive back puts the phone down: it never slips through into the guarded app.
     BackHandler(enabled = guided == null) {
         speech.stop()
+        persistDraft()
         if (isJournal) {
             actions.done()
         } else {
@@ -181,6 +213,7 @@ private fun ReflectionContent(target: TargetEntity, reachId: Long?, container: A
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         Header(micOpen = listening || transcribing) {
+            persistDraft()
             if (isJournal) {
                 actions.done()
             } else {
@@ -192,7 +225,10 @@ private fun ReflectionContent(target: TargetEntity, reachId: Long?, container: A
             Prompt(ReflectionCopy.reachedToday(app, reachesToday))
             Spacer(Modifier.weight(1f))
             ActionStack {
-                SecondaryAction("See your $app mirror") { actions.seeMirror(target.id) }
+                SecondaryAction("See your $app mirror") {
+                    container.recorder.stampExit(target.id)
+                    actions.seeMirror(target.id)
+                }
                 if (openFailed) {
                     Text(
                         "We couldn't open $app. Your reflection is saved.",

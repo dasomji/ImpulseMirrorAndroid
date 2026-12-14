@@ -11,9 +11,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import io.github.dasomji.impulsemirror.interception.MirrorAccessibilityService
+import io.github.dasomji.impulsemirror.interception.ReflectNotification
 import io.github.dasomji.impulsemirror.interception.ServiceStatus
 
 /** The accessibility service's state, as far as the app can tell. */
@@ -50,7 +50,7 @@ object Setup {
 
     fun health(context: Context): SetupHealth = SetupHealth(
         access = accessState(context),
-        notifications = NotificationManagerCompat.from(context).areNotificationsEnabled(),
+        notifications = ReflectNotification.canPost(context),
         battery = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName),
         microphone = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     )

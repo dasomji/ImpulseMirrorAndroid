@@ -18,6 +18,7 @@ import io.github.dasomji.impulsemirror.AppContainer
 import io.github.dasomji.impulsemirror.reflection.ReflectionActivity
 import io.github.dasomji.impulsemirror.ui.components.SettingsRow
 import io.github.dasomji.impulsemirror.ui.components.SettingsSection
+import io.github.dasomji.impulsemirror.ui.help.HelpScreen
 import io.github.dasomji.impulsemirror.ui.home.HomeScreen
 import io.github.dasomji.impulsemirror.ui.home.HomeViewModel
 import io.github.dasomji.impulsemirror.ui.mirror.JournalScreen
@@ -26,6 +27,7 @@ import io.github.dasomji.impulsemirror.ui.mirror.MirrorScreen
 import io.github.dasomji.impulsemirror.ui.mirror.MirrorViewModel
 import io.github.dasomji.impulsemirror.ui.picker.PickerScreen
 import io.github.dasomji.impulsemirror.ui.picker.PickerViewModel
+import io.github.dasomji.impulsemirror.ui.settings.PrivacySection
 import io.github.dasomji.impulsemirror.ui.settings.SettingsScreen
 import io.github.dasomji.impulsemirror.ui.setup.SetupBanner
 import io.github.dasomji.impulsemirror.ui.setup.SetupScreen
@@ -39,6 +41,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val PICKER = "picker"
     const val SETUP = "setup"
+    const val HELP = "help"
     const val MIRROR = "mirror/{id}"
     const val JOURNAL = "journal/{id}"
 
@@ -89,8 +92,12 @@ fun AppNavHost(container: AppContainer, openMirror: Long?, onMirrorOpened: () ->
                             onClick = { nav.navigate(Routes.SETUP) }
                         )
                     }
-                }
+                },
+                privacySection = { PrivacySection(onHelp = { nav.navigate(Routes.HELP) }) }
             )
+        }
+        composable(Routes.HELP) {
+            HelpScreen(onBack = { nav.popBackStack() }, onSetup = { nav.navigate(Routes.SETUP) })
         }
         composable(Routes.SETUP) {
             SetupScreen(onBack = { nav.popBackStack() })
