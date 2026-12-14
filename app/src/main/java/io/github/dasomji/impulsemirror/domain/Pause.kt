@@ -40,6 +40,8 @@ object PausePhrase {
 
     const val GLOBAL_SHEET_TITLE = "Pause All Reflections"
 
+    const val PAUSED_ROW_DETAIL = "Paused"
+
     fun sheetTitle(app: String?): String = if (app == null) GLOBAL_SHEET_TITLE else "Pause $app Reflections"
 
     fun describe(until: Instant, now: Instant, zone: ZoneId, locale: Locale = Locale.getDefault()): String {
