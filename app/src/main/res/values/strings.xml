@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Impulse Mirror</string>
+    <string name="accessibility_summary">Shows a moment of reflection before the apps you chose open.</string>
+    <string name="accessibility_description">Impulse Mirror uses this to notice when one of the apps you chose to mirror comes to the front, so it can ask what brought you there. It only reads which app opened, never what is on your screen, and nothing leaves your phone.</string>
 </resources>

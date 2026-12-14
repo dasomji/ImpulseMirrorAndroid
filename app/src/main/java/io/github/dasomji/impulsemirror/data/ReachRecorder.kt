@@ -41,6 +41,9 @@ class ReachRecorder(private val db: AppDatabase, private val settings: Settings,
         return InterceptOutcome(target, decision, reachId)
     }
 
+    /** Leaving the intercept (open or close) restarts the window, so the app it guarded does not prompt again at once. */
+    fun stampExit(targetId: Long, now: Instant = Instant.now()) = settings.stampCooldown(targetId, now)
+
     /** Saves the user's words on a reach; blank text clears them (a skip). */
     suspend fun saveReflection(reachId: Long, text: String?, inputMethod: String?) {
         val words = text?.trim()?.takeIf { it.isNotEmpty() }

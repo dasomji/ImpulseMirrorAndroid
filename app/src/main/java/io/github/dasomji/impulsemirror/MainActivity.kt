@@ -1,5 +1,7 @@
 package io.github.dasomji.impulsemirror
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -25,5 +27,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_MIRROR = "mirrorTargetId"
+
+        /** Opens the app on one mirror. */
+        fun mirrorIntent(context: Context, targetId: Long): Intent = Intent(context, MainActivity::class.java)
+            .putExtra(EXTRA_MIRROR, targetId)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }
 }
