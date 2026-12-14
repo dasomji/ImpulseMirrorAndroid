@@ -1,7 +1,9 @@
 package io.github.dasomji.impulsemirror.reflection
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
+import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -149,12 +151,23 @@ private fun ReflectionContent(target: TargetEntity, reachId: Long?, container: A
     }
     DisposableEffect(Unit) {
         onDispose {
-            speech.stop()
+            speech.dispose()
             if (activity?.isChangingConfigurations != true) persistDraft()
         }
     }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) speech.start()
+    }
+    val voiceTyping = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        speech.dialogResult(heard.takeIf { result.resultCode == Activity.RESULT_OK })
+    }
+    // The in-app engines failed on this phone: hand over to the system's own voice typing.
+    LaunchedEffect(speech.state) {
+        if (speech.state == SpeechInput.State.UseSystemDialog) {
+            speech.dialogOpened()
+            runCatching { voiceTyping.launch(speech.dialogIntent()) }.onFailure { speech.dialogResult(null) }
+        }
     }
 
     val hasText = draft.isNotBlank()
@@ -264,7 +277,12 @@ private fun ReflectionContent(target: TargetEntity, reachId: Long?, container: A
                             style = ImType.body,
                             color = Im.colors.textSecondary
                         )
-                        SpeechInput.State.Idle -> Spacer(Modifier.height(1.dp))
+                        SpeechInput.State.Unavailable -> Text(
+                            "Voice input isn't available on this phone. Type instead.",
+                            style = ImType.body,
+                            color = Im.colors.textSecondary
+                        )
+                        SpeechInput.State.Idle, SpeechInput.State.UseSystemDialog -> Spacer(Modifier.height(1.dp))
                     }
                 }
             }
