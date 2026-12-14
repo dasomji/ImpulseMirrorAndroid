@@ -168,3 +168,23 @@ object DayWindow {
         return current
     }
 }
+
+/** Observation windows (iOS `TrackingPeriod`): a day counts as watched when any window overlaps it. */
+object Observation {
+    data class Window(val start: Instant, val end: Instant?)
+
+    fun observed(day: LocalDate, windows: List<Window>, zone: ZoneId): Boolean {
+        val dayStart = day.atStartOfDay(zone).toInstant()
+        val dayEnd = day.plusDays(1).atStartOfDay(zone).toInstant()
+        return windows.any { it.start.isBefore(dayEnd) && (it.end == null || it.end.isAfter(dayStart)) }
+    }
+
+    /** Start of the window still open now, i.e. since when this mirror has been watching without a gap. */
+    fun watchingSince(windows: List<Window>): Instant? = windows.filter { it.end == null }.minOfOrNull { it.start }
+
+    fun unobservedNote(blankDays: Int): String? = when {
+        blankDays <= 0 -> null
+        blankDays == 1 -> "One of these days is blank because the mirror was removed."
+        else -> "$blankDays of these days are blank because the mirror was removed."
+    }
+}
