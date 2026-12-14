@@ -1,0 +1,68 @@
+package io.github.dasomji.impulsemirror.domain
+
+/**
+ * What started a reach (iOS `Surface`). Raw values are stored as strings so a vocabulary change degrades
+ * instead of trapping. Android adds [AppOpen] for the accessibility interception; iOS-only surfaces are not written.
+ */
+enum class Surface(val raw: String, val eventClass: String) {
+    /** A tracked app came to the foreground and our interception saw it (Android's equivalent of iOS `appIntent`). */
+    AppOpen("androidAppOpen", "open"),
+
+    /** A reflection the user started on purpose from the mirror: journaling, never counted as a reach. */
+    Manual("manual", "journal")
+    ;
+
+    companion object {
+        fun from(raw: String): Surface? = entries.firstOrNull { it.raw == raw }
+
+        /** Surfaces that never count as reaches (iOS `MirrorStats.uncounted`). */
+        val uncounted: Set<String> = setOf(Manual.raw, "closeIntent")
+    }
+}
+
+/** Provenance of a reflection's words (iOS `InputMethod`). */
+enum class InputMethod(val raw: String) {
+    Typed("typed"),
+    Spoken("spoken"),
+    Buttons("buttons"),
+    Mixed("mixed")
+    ;
+
+    companion object {
+        fun from(raw: String?): InputMethod? = entries.firstOrNull { it.raw == raw }
+
+        /** Which of the four a reflection is, from what actually contributed to it. */
+        fun resolve(voice: Boolean, keyboard: Boolean, guided: Boolean): InputMethod = when {
+            !voice && !keyboard && guided -> Buttons
+            voice && !keyboard && !guided -> Spoken
+            !voice && keyboard && !guided -> Typed
+            !voice && !keyboard && !guided -> Typed
+            else -> Mixed
+        }
+    }
+}
+
+/** How a mirror asks (iOS `MirrorStyle`). */
+enum class MirrorStyle(val raw: String, val label: String) {
+    Screen("screen", "Standard"),
+    Notification("notification", "Minimal"),
+    Count("count", "Silent")
+    ;
+
+    fun blurb(app: String): String = when (this) {
+        Screen -> "The reflection screen opens before $app does. You can write something, or skip straight through."
+        Notification -> "A notification asks you to reflect every time you open $app. Reply right from the notification."
+        Count -> "No reflections. Your mirror keeps counting every time you open $app."
+    }
+
+    /** Minimal falls back to Silent while notifications are off. */
+    fun effective(notificationsAllowed: Boolean): MirrorStyle = if (this == Notification && !notificationsAllowed) Count else this
+
+    fun isMuted(notificationsAllowed: Boolean): Boolean = effective(notificationsAllowed) != this
+
+    companion object {
+        val Default = Screen
+
+        fun from(raw: String?): MirrorStyle = entries.firstOrNull { it.raw == raw } ?: Default
+    }
+}
