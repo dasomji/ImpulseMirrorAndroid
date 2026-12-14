@@ -36,6 +36,18 @@ Impulse Mirror isn't on Google Play. Install the APK directly:
    pick your apps, choose a style, then turn on **Accessibility access**. The app
    opens the right settings page and brings you back when it's on.
 
+**"App blocked to protect your device" (Google Play Protect).** On some phones
+Play Protect refuses to install any app that asks for Accessibility when the APK
+comes from a messenger, browser or file manager, and offers only **OK**. Either:
+
+- install from a computer instead: `adb install ImpulseMirror.apk` (USB or
+  wireless debugging) isn't subject to this check; or
+- open the **Play Store → profile picture → Play Protect → ⚙**, turn
+  **Scan apps with Play Protect** off, install, and turn it back on right away.
+
+Impulse Mirror has no internet permission and its source is all here; the
+block is about the Accessibility permission, not about this app.
+
 **"Restricted setting" on Android 13 and newer.** Android blocks accessibility
 for apps installed from a file until you allow it. If the switch is greyed out:
 open **App info** for Impulse Mirror (the setup screen has a button), tap **⋮**
