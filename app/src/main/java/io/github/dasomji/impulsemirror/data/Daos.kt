@@ -93,6 +93,9 @@ interface ReachDao {
     @Query("UPDATE reaches SET reflection = :reflection, inputMethod = :inputMethod WHERE id = :id")
     suspend fun setReflection(id: Long, reflection: String?, inputMethod: String?)
 
+    @Query("UPDATE reaches SET intercepted = :intercepted WHERE id = :id")
+    suspend fun setIntercepted(id: Long, intercepted: Boolean)
+
     @Query("SELECT * FROM reaches WHERE id = :id")
     suspend fun get(id: Long): ReachEntity?
 
