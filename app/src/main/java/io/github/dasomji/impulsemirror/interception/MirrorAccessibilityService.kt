@@ -40,6 +40,7 @@ class MirrorAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         tracker = ForegroundTracker(packageName)
         shield = Shield(this)
+        Reflections.onReflectionShown = { shield.hide(Shield.SETTLE_MILLIS) }
         refreshTransparentPackages()
         neverIntercept = NeverIntercept.packages(this)
         container.db.targets().observeTracked()
@@ -58,7 +59,7 @@ class MirrorAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString()
         // The class name isn't reported for every window, so the app's own "Home is on screen" flag backs it up.
         val ownVisit = event.className?.toString() == MainActivity::class.java.name || MainActivity.started
-        if (shield.isUp) liftShieldFor(pkg)
+        if (shield.isUp) liftShieldFor(pkg, event.className?.toString())
         val opened = tracker.onWindowChanged(pkg, ownVisit) { it in tracked && it !in neverIntercept }
         if (opened == null) {
             Reflections.guard.reassert(pkg, System.currentTimeMillis())?.let { reassert(it) }
@@ -75,10 +76,13 @@ class MirrorAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** The reflection is on screen (let it draw), or the user went somewhere else: the shield comes off. */
-    private fun liftShieldFor(pkg: String?) {
+    /**
+     * The reflection is on screen (let it draw), or the user went somewhere else: the shield comes off. Our other
+     * windows — the shield itself reports one — don't count; the reflection also signals directly when it resumes.
+     */
+    private fun liftShieldFor(pkg: String?, className: String?) {
         when (pkg) {
-            packageName -> shield.hide(Shield.SETTLE_MILLIS)
+            packageName -> if (className == ReflectionActivity::class.java.name) shield.hide(Shield.SETTLE_MILLIS)
             shield.covering, null -> Unit
             in tracker.transparentPackages -> Unit
             else -> shield.hide()
@@ -143,6 +147,7 @@ class MirrorAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        Reflections.onReflectionShown = null
         if (::shield.isInitialized) shield.hide()
         ServiceStatus.connected.value = false
         scope.cancel()
@@ -162,6 +167,9 @@ object NeverIntercept {
 /** Process-wide state shared between the service and the reflection screen. */
 object Reflections {
     val guard = ReassertGuard()
+
+    /** Set by the running service: the reflection is on screen, so its shield can come off. Main thread only. */
+    @Volatile var onReflectionShown: (() -> Unit)? = null
 }
 
 /** Whether the service is bound right now, for the in-app setup health. */

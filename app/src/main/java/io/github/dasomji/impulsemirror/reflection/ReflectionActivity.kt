@@ -32,6 +32,12 @@ class ReflectionActivity : ComponentActivity() {
 
     private var shownReach: Long? = null
 
+    override fun onResume() {
+        super.onResume()
+        // After the first traversal: the shield over the guarded app can come off.
+        window.decorView.post { Reflections.onReflectionShown?.invoke() }
+    }
+
     override fun onDestroy() {
         if (isFinishing) shownReach?.let(Reflections.guard::resolved)
         super.onDestroy()
