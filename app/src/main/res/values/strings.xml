@@ -4,5 +4,5 @@
     <string name="accessibility_description">Impulse Mirror uses this to notice when one of the apps you chose to mirror comes to the front, so it can ask what brought you there. It only reads which app opened, never what is on your screen, and nothing leaves your phone.</string>
     <string name="website_service_label">Impulse Mirror websites</string>
     <string name="website_service_summary">Shows a moment of reflection before the websites you chose.</string>
-    <string name="website_service_description">Optional, only for website mirrors. Impulse Mirror uses this to notice when one of the websites you chose opens in your browser. It works only in browsers and reads only the address bar, never the page or what you type there, and nothing leaves your phone.</string>
+    <string name="website_service_description">Optional, for website mirrors and for web apps from Firefox. Impulse Mirror uses this to notice when one of the websites you chose opens in your browser. It works only in browsers and reads only the address bar, never the page or what you type there. If you have Firefox, it also notices which icon you tap on your home screen, as that is the only way to recognise its web apps. What it reads never leaves your phone.</string>
 </resources>

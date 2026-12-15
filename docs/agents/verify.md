@@ -5,9 +5,10 @@ Run from the repository root. Each `scripts/check.sh` mode prints one `PASS:`/`F
 | Check | Command | Covers | Runtime / output | Recommended |
 | --- | --- | --- | --- | --- |
 | Focused unit test | `./gradlew testDebugUnitTest --tests '<Class>'` | One JVM test class | 5–30 s; Gradle output | While editing the code it tests |
-| `check:fast` | `scripts/check.sh fast` (also `.githooks/pre-commit`) | Reference check, ktlint via Spotless, all JVM unit tests | 10–60 s warm; one line + log | Every commit (automatic once hooks are installed) |
-| `check:full` | `scripts/check.sh full` | `check:fast` plus Android lint, debug and minified release builds, and a guard that no merged manifest requests `INTERNET` | 1–4 min; one line + log | Before hand-off; CI runs it on every PR and on `main` |
+| `check:fast` | `scripts/check.sh fast` (also `.githooks/pre-commit`) | Reference and network checks, ktlint via Spotless, all JVM unit tests | 10–60 s warm; one line + log | Every commit (automatic once hooks are installed) |
+| `check:full` | `scripts/check.sh full` | `check:fast` plus Android lint, debug and minified release builds | 1–4 min; one line + log | Before hand-off; CI runs it on every PR and on `main` |
 | Reference check | `python3 scripts/check_refs.py` | References in `AGENTS.md`, `GLOSSARY.md` and `docs/` (except `docs/work/`) point at existing files and symbols | Under 1 s | Inside both checks; alone after renames |
+| Network check | `python3 scripts/check_network.py` | Only `SiteLookup` uses network APIs, and it can't reach the app's data | Under 1 s | Inside every check |
 | Format fix | `./gradlew spotlessApply` | Rewrites Kotlin and Gradle files to ktlint style | 5–20 s | When `check:fast` fails on formatting |
 | Emulator smoke | `./gradlew installDebug` then the steps in [Emulator smoke](#emulator-smoke) | Real interception, overlay and permission flows on a device | Minutes; manual | Before hand-off when interception, onboarding or permissions change |
 
@@ -27,6 +28,8 @@ When website mirrors or browser handling change, also:
 5. Add a website, switch on Website access, open a link to it in Chrome and in Firefox: the reflection must appear at once. Typing its address without submitting must not.
 6. Leave the browser on that site for 20 s, then open a link to another site: no prompt and no reach.
 7. Mirror Chrome, install a PWA and open it: no prompt. Turn off Skip web apps on Chrome's mirror and reopen it after 20 s: prompt, and Skip returns to the PWA.
+8. Install a PWA from Brave and one from Firefox and open each once: both are listed under Add a Mirror. Mirror them and reopen after 20 s: each asks with its own name, and Skip returns to it. A link opened in Firefox from another app must not ask.
+9. Add a site that exists: its icon shows on its row, in light and dark. Add a made-up one, and any site in airplane mode: a warning with Try Again and Add Anyway.
 
 `uiautomator dump` suspends accessibility services while it runs; use screenshots and `dumpsys activity activities` instead.
 

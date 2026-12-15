@@ -21,17 +21,9 @@ workdir="${CHECK_DIR:-$root}"
 start=$(date +%s)
 {
   echo "check:$mode in $workdir at $(date -u +%FT%TZ)"
-  (cd "$workdir" && python3 scripts/check_refs.py) &&
+  (cd "$workdir" && python3 scripts/check_refs.py && python3 scripts/check_network.py) &&
   if [ ${#tasks[@]} -gt 0 ]; then
     (cd "$workdir" && ./gradlew --console=plain "${tasks[@]}")
-  fi &&
-  if [ "$mode" = full ]; then
-    # Reflections never leave the device: no merged manifest may request network access.
-    if grep -l 'android.permission.INTERNET' "$workdir"/app/build/intermediates/merged_manifests/*/*/AndroidManifest.xml 2>/dev/null; then
-      echo "A merged manifest requests android.permission.INTERNET"; false
-    else
-      echo "No merged manifest requests INTERNET"
-    fi
   fi
 } >"$log" 2>&1
 status=$?

@@ -114,7 +114,7 @@ fun SettingsScreen(
             SettingsSection(
                 "About",
                 footer = "Impulse Mirror for Android is an independent port of Impulse Mirror by Christopher Smothers and Ananta Pandey, " +
-                    "under the MIT license. Your reflections stay on this phone: the app has no internet access."
+                    "under the MIT license. Your reflections stay on this phone."
             ) {
                 SettingsRow("Original Impulse Mirror (iOS & macOS)", icon = Icons.Outlined.Info, onClick = { open(AppInfo.UPSTREAM_URL) })
                 SettingsDivider()

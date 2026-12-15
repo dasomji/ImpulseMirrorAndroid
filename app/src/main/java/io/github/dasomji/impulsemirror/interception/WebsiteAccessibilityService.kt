@@ -19,6 +19,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * The optional sensor behind website mirrors (docs/adr/0005-website-mirrors.md). Android only wakes it for the
  * browsers in `res/xml/website_service.xml`; there it reads the address bar, reduces it to a host and hands that
  * to [MirrorAccessibilityService], which decides everything. It stays idle until a website is tracked.
+ *
+ * With Firefox installed it also passes on the label of the home screen icon the user taps, which is the only thing
+ * that tells Firefox's web apps apart (docs/adr/0007-web-app-mirrors.md).
  */
 class WebsiteAccessibilityService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
@@ -30,11 +33,13 @@ class WebsiteAccessibilityService : AccessibilityService() {
     private val readPending = AtomicBoolean(false)
 
     @Volatile private var lastReadAt = 0L
+    private var home: Set<String> = emptySet()
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         Websites.requestRead = ::requestRead
         ServiceStatus.websites.value = true
+        watchHomeScreen()
         if (container.settings.awaitingAccessibility == javaClass.name) {
             container.settings.awaitingAccessibility = null
             runCatching { startActivity(MainActivity.setupReturnIntent(this)) }
@@ -42,8 +47,26 @@ class WebsiteAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) return onTap(event)
         if (event == null || !Websites.wanted || Browsers.addressBar(event.packageName?.toString()) == null) return
         requestRead()
+    }
+
+    /** Asks Android for taps on the home screen too, if there is a browser that needs them. */
+    private fun watchHomeScreen() {
+        if (container.installedApps.browserPackages().none(Browsers::hidesWebAppNames)) return
+        home = container.installedApps.homePackages()
+        val info = serviceInfo ?: return
+        info.eventTypes = info.eventTypes or AccessibilityEvent.TYPE_VIEW_CLICKED
+        info.packageNames = (info.packageNames.orEmpty().toSet() + home).toTypedArray()
+        serviceInfo = info
+    }
+
+    /** Kept for a few seconds in memory and dropped unless a web app opens (`WebAppNames`). */
+    private fun onTap(event: AccessibilityEvent) {
+        if (event.packageName?.toString() !in home) return
+        val label = event.text.firstOrNull { !it.isNullOrBlank() } ?: event.contentDescription ?: return
+        Websites.onHomeTap?.invoke(label.toString())
     }
 
     /** At once when the last read is a moment ago, else at the end of the gap: a loading page sends events by the dozen. */
@@ -120,6 +143,12 @@ class WebsiteAccessibilityService : AccessibilityService() {
 object Websites {
     /** Whether any website is tracked; the sensor reads nothing otherwise. */
     @Volatile var wanted = false
+
+    /** Whether anything tracked can't be noticed without the sensor. */
+    @Volatile var needed = false
+
+    /** Set by the main service: the user tapped this label on the home screen. Called on the main thread. */
+    @Volatile var onHomeTap: ((label: String) -> Unit)? = null
 
     /** Set by the main service: a browser (package) shows a host. Called on the main thread. */
     @Volatile var onPage: ((packageName: String, host: String) -> Unit)? = null

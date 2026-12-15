@@ -50,6 +50,14 @@ class Settings(context: Context) {
 
     fun setCountsWebApps(targetId: Long, counts: Boolean) = prefs.edit().putBoolean(webAppsKey(targetId), counts).apply()
 
+    /** Keys of the web apps opened on this phone so far: the only way to know which ones there are. */
+    val seenWebApps: Set<String> get() = prefs.getStringSet(KEY_SEEN_WEB_APPS, null).orEmpty()
+
+    fun rememberWebApp(key: String) {
+        val seen = seenWebApps
+        if (key !in seen) prefs.edit().putStringSet(KEY_SEEN_WEB_APPS, seen + key).apply()
+    }
+
     /** Housekeeping when a target leaves the tracked set (iOS `Target.pruneResidue`). */
     fun forget(targetId: Long) {
         prefs.edit().remove(appPauseKey(targetId)).remove("cooldown.$targetId").remove(webAppsKey(targetId)).apply()
@@ -78,6 +86,7 @@ class Settings(context: Context) {
         const val KEY_APP_LOCK = "appLock.enabled"
         const val KEY_PAUSE = "pause.global"
         const val KEY_AWAITING_ACCESS = "setup.awaitingService"
+        const val KEY_SEEN_WEB_APPS = "webApps.seen"
         const val KEY_REFLECTION_GUIDE = "guide.reflectionSeen"
     }
 }

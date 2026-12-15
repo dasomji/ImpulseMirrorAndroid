@@ -25,3 +25,9 @@ Precedents and actions under trust rules for ImpulseMirrorAndroid, newest last. 
 - Decision: Daniel, in the T3 thread that asked for the feature, after the hand-off that named the new permission and the untested browsers: "you can merge it once ci is green and then send me the apk via pi-telegram".
 - Scope: the IMA-20 PR only.
 - Rule: none (a one-off permission).
+
+## 2026-12-15 · Merging website icons and web app mirrors after green CI
+- Case: adds the internet permission (checking a website the user adds and fetching its icon), and web app mirrors, for which the Website access service also notices home screen taps when Firefox is installed. The check that forbade `INTERNET` is replaced by `scripts/check_network.py`, which limits network code to `SiteLookup`. Affected: only Daniel; undone with a revert PR.
+- Decision: Daniel, in the T3 thread that asked for both, after the hand-off that named the limits: "yes, merge it once ci is green and send me the apk".
+- Scope: that one PR only.
+- Rule: none (a one-off permission).

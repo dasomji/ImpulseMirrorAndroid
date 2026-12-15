@@ -42,6 +42,9 @@ object Browsers {
 
     private val byPackage = all.associateBy { it.packageName }
 
+    /** Firefox and its forks, whose windows don't say which web app they show (see [WebAppNames]). */
+    fun hidesWebAppNames(packageName: String?): Boolean = byPackage[packageName]?.tag != null
+
     fun addressBar(packageName: String?): AddressBar? = byPackage[packageName]
 
     /**
