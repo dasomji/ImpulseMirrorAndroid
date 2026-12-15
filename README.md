@@ -18,12 +18,16 @@ the original design history, see the
   what brought you there. Type, speak, tap a guided answer, or skip straight in.
 - **Websites too.** Mirror `reddit.com` like an app. It works in Chrome, Brave,
   Firefox, DuckDuckGo and other common browsers, and has its own optional switch.
+- **And web apps.** A site you installed on your home screen can have its own mirror;
+  open it once and it shows up in the list.
 - **Your mirror.** Each app gets a page with how often you reached for it today,
   the last two weeks, the hours you reach for it most, and your own words.
 - **Three styles per app.** Standard (the full screen), Minimal (a notification
   you can answer in place) or Silent (it only counts).
 - **Pause** everything or one app for an hour, until tomorrow, or until you resume.
-- **Private by construction.** No internet permission, no accounts, no analytics.
+- **Private by construction.** Your reflections never leave your phone: no accounts,
+  no analytics. The app goes online only when you add a website, to check that it
+  exists and get its icon ([`docs/adr/0006-website-icons.md`](docs/adr/0006-website-icons.md)).
   Optional app lock, and an export in the same JSON format as the iPhone app.
 
 ## Install
@@ -47,7 +51,7 @@ comes from a messenger, browser or file manager, and offers only **OK**. Either:
 - open the **Play Store → profile picture → Play Protect → ⚙**, turn
   **Scan apps with Play Protect** off, install, and turn it back on right away.
 
-Impulse Mirror has no internet permission and its source is all here; the
+Impulse Mirror's source is all here; the
 block is about the Accessibility permission, not about this app.
 
 **"Restricted setting" on Android 13 and newer.** Android blocks accessibility
@@ -67,10 +71,11 @@ You can check every permission later in **Settings → Setup & permissions**.
 
 It's the only way Android lets one app notice another app opening. Impulse
 Mirror subscribes to window changes only, can't read screen content
-(`canRetrieveWindowContent="false"`), and has no internet permission, so nothing
-it sees can leave your phone. Website mirrors use a second service that stays off
+(`canRetrieveWindowContent="false"`), and never sends what it sees anywhere. Website mirrors use a second service that stays off
 until you want it: Android only wakes it in web browsers, and it reads only the
-address bar ([`docs/adr/0005-website-mirrors.md`](docs/adr/0005-website-mirrors.md)). Details in
+address bar ([`docs/adr/0005-website-mirrors.md`](docs/adr/0005-website-mirrors.md)). With Firefox installed it
+also notices which home screen icon you tap, to recognise Firefox's web apps
+([`docs/adr/0007-web-app-mirrors.md`](docs/adr/0007-web-app-mirrors.md)). Details in
 [`docs/adr/0001-interception-mechanism.md`](docs/adr/0001-interception-mechanism.md).
 
 ## Build from source

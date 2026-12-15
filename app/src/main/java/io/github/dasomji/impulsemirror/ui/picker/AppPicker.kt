@@ -74,7 +74,9 @@ fun PickerScreen(vm: PickerViewModel, onDone: () -> Unit) {
             )
         }
     ) { padding -> AppPicker(vm, Modifier.padding(padding), onAddWebsite = { addingWebsite = it }) }
-    addingWebsite?.let { AddWebsiteSheet(initial = it, onAdd = vm::addWebsite, onDismiss = { addingWebsite = null }) }
+    addingWebsite?.let {
+        AddWebsiteSheet(initial = it, check = vm::checkWebsite, onAdd = vm::addWebsite, onDismiss = { addingWebsite = null })
+    }
 }
 
 /** Search + sectioned toggle list. Reused by onboarding's "Pick your apps" step, which leaves out [onAddWebsite]. */
@@ -86,7 +88,7 @@ fun AppPicker(
     header: (LazyListScope.() -> Unit)? = null
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
-    val apps = LocalContext.current.container.installedApps
+    val container = LocalContext.current.container
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Space.xl)) {
         header?.invoke(this)
         item(key = "search") { SearchField(state.query, vm::setQuery) }
@@ -111,7 +113,8 @@ fun AppPicker(
         } else if (state.sections.isEmpty() && searchedSite == null) {
             item(key = "none") {
                 Text(
-                    "No apps match “${state.query.trim()}”.",
+                    "No apps match “${state.query.trim()}”." +
+                        if (onAddWebsite != null) " ${PickerViewModel.WEB_APPS_NOTE}" else "",
                     style = ImType.body,
                     color = Im.colors.textSecondary,
                     modifier = Modifier.padding(horizontal = Dimens.gutter, vertical = Space.l)
@@ -119,6 +122,9 @@ fun AppPicker(
             }
         }
         state.sections.forEach { section ->
+            // Onboarding comes before anything could have been noticed, so it has no use for the explanation.
+            val note = section.note.takeIf { onAddWebsite != null }
+            if (section.rows.isEmpty() && note == null) return@forEach
             item(key = "h:${section.title}") {
                 SectionLabel(
                     section.title,
@@ -126,15 +132,21 @@ fun AppPicker(
                     modifier = Modifier.padding(horizontal = Dimens.gutter).padding(top = Space.l, bottom = Space.s)
                 )
             }
+            if (note != null) {
+                item(key = "n:${section.title}") {
+                    Text(
+                        note,
+                        style = ImType.caption,
+                        color = Im.colors.textSecondary,
+                        modifier = Modifier.padding(horizontal = Dimens.gutter).padding(bottom = Space.s)
+                    )
+                }
+            }
             items(section.rows, key = { "${section.title}:${it.packageName}" }) { row ->
                 AppRow(
                     name = row.label,
-                    icon = if (row.installed) apps.icon(row.packageName) else null,
-                    subtitle = when {
-                        row.website -> "Website"
-                        row.installed -> null
-                        else -> "Not installed"
-                    },
+                    icon = container.iconFor(row.packageName),
+                    subtitle = row.kind,
                     accessory = RowAccessory.None,
                     modifier = Modifier
                         .padding(horizontal = Space.s)

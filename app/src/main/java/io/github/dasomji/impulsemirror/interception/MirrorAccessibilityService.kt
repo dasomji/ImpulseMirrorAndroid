@@ -7,18 +7,22 @@ import android.content.Intent
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.telecom.TelecomManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
 import io.github.dasomji.impulsemirror.MainActivity
 import io.github.dasomji.impulsemirror.container
 import io.github.dasomji.impulsemirror.data.TargetEntity
+import io.github.dasomji.impulsemirror.domain.BrowserMirrors
 import io.github.dasomji.impulsemirror.domain.BrowserWindow
 import io.github.dasomji.impulsemirror.domain.Browsers
 import io.github.dasomji.impulsemirror.domain.ForegroundTracker
 import io.github.dasomji.impulsemirror.domain.GateDecision
 import io.github.dasomji.impulsemirror.domain.ReassertGuard
 import io.github.dasomji.impulsemirror.domain.SiteTracker
+import io.github.dasomji.impulsemirror.domain.WebApp
+import io.github.dasomji.impulsemirror.domain.WebAppNames
 import io.github.dasomji.impulsemirror.domain.Website
 import io.github.dasomji.impulsemirror.reflection.ReflectionActivity
 import java.time.Instant
@@ -32,7 +36,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Android's interception seam (docs/adr/0001-interception-mechanism.md). It listens only to window-state
- * changes and reads only their package and class name — never window content — to notice when a tracked app opens,
+ * changes and reads only their package and class name (and the name of an installed web app, which is its window's
+ * title) — never window content — to notice when a tracked app opens,
  * then shows the reflection screen, posts the Minimal notification, or just counts, as the gate decides.
  * Websites go through the same gate; which one is open comes from [WebsiteAccessibilityService] (ADR 0005).
  */
@@ -41,6 +46,7 @@ class MirrorAccessibilityService : AccessibilityService() {
     private lateinit var tracker: ForegroundTracker
     private lateinit var shield: Shield
     private val sites = SiteTracker()
+    private val webAppNames = WebAppNames()
     private val main = Handler(Looper.getMainLooper())
     private val activities = HashMap<ComponentName, Boolean>()
 
@@ -49,6 +55,9 @@ class MirrorAccessibilityService : AccessibilityService() {
 
     @Volatile private var tracked: Map<String, TargetEntity> = emptyMap()
     private var domains: List<String> = emptyList()
+
+    /** Keys of the tracked web apps, by browser. */
+    private var webApps: Map<String, Set<String>> = emptyMap()
     private var neverIntercept: Set<String> = emptySet()
 
     /** The web browsers on this phone. */
@@ -66,10 +75,14 @@ class MirrorAccessibilityService : AccessibilityService() {
                 tracked = list.associateBy { it.packageName }
                 browsers = container.installedApps.browserPackages()
                 domains = list.mapNotNull { it.site }
+                webApps = list.mapNotNull { it.webApp }.groupBy({ it.browser }, { it.key }).mapValues { it.value.toSet() }
                 Websites.wanted = domains.isNotEmpty()
+                Websites.needed = list.any { it.needsWebsiteAccess }
             }
             .launchIn(scope)
+        browsers = container.installedApps.browserPackages()
         Websites.onPage = ::onPage
+        Websites.onHomeTap = { webAppNames.onHomeTap(it, SystemClock.uptimeMillis()) }
         ServiceStatus.connected.value = true
         // Guided setup sent the user to system Settings; take them straight back instead of leaving them there.
         if (container.settings.awaitingAccessibility == javaClass.name) {
@@ -82,25 +95,31 @@ class MirrorAccessibilityService : AccessibilityService() {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || !::tracker.isInitialized) return
         val pkg = event.packageName?.toString()
         val className = event.className?.toString()
-        val window = windowOf(pkg, className) ?: return awaitWindowKind(pkg, className)
+        val window = windowOf(pkg, className) { event.text.firstOrNull()?.toString() } ?: return awaitWindowKind(pkg, className)
         if (pkg != null && pkg !in tracker.transparentPackages && pkg != packageName) settleWindowKind()
         onWindow(window.takeIf { it.isNotEmpty() }, className)
     }
 
     /**
-     * What counts as being in front: the package, or a stand-in while a tracked browser shows an installed web app
-     * the user doesn't want counted. Null when a browser's window gives no clue either way.
+     * What counts as being in front: the package, or what a browser's window stands for ([BrowserMirrors.inFront]).
+     * Null when a browser's window gives no clue either way. Only a web app's window has its title read.
      */
-    private fun windowOf(pkg: String?, className: String?): String? {
-        val browser = tracked[pkg]?.takeIf { it.packageName in browsers } ?: return pkg.orEmpty()
-        if (container.settings.countsWebApps(browser.id)) return browser.packageName
-        val kind = BrowserWindow.of(className) { isActivity(ComponentName(browser.packageName, it)) }
-        val webApp = ForegroundTracker.webApp(browser.packageName)
-        return when (kind) {
-            BrowserWindow.WebApp -> webApp
-            BrowserWindow.Browser -> browser.packageName
-            BrowserWindow.Unknown -> tracker.current.takeIf { it == webApp || it == browser.packageName }
+    private fun windowOf(pkg: String?, className: String?, title: () -> String?): String? {
+        if (pkg == null || pkg !in browsers) return pkg.orEmpty()
+        val window = BrowserWindow.of(className) { isActivity(ComponentName(pkg, it)) }
+        val named = if (window == BrowserWindow.WebApp && className != null) {
+            webAppNames.nameOf(className, title(), container.installedApps.label(pkg), SystemClock.uptimeMillis())?.let { WebApp(pkg, it) }
+        } else {
+            null
         }
+        named?.let { container.settings.rememberWebApp(it.key) }
+        val browser = tracked[pkg]
+        return BrowserMirrors(
+            browser = pkg,
+            tracked = browser != null,
+            countsWebApps = browser != null && container.settings.countsWebApps(browser.id),
+            webApps = webApps[pkg].orEmpty()
+        ).inFront(window, tracker.current, named)
     }
 
     /** The activity usually follows its splash within a few frames; if it never does, treat it as the browser. */
@@ -238,6 +257,7 @@ class MirrorAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         Reflections.onReflectionShown = null
         Websites.onPage = null
+        Websites.onHomeTap = null
         settleWindowKind()
         if (::shield.isInitialized) shield.hide()
         ServiceStatus.connected.value = false

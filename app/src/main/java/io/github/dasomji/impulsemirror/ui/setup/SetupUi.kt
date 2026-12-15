@@ -142,9 +142,10 @@ const val ACCESS_DISCLOSURE =
         "and nothing leaves your phone."
 
 const val WEBSITE_DISCLOSURE =
-    "Only needed for website mirrors. It's a second Accessibility service that Android only wakes in web browsers. " +
-        "It reads the address bar to notice the websites you chose: never the page or what you type there, " +
-        "and nothing leaves your phone."
+    "Only needed for website mirrors, and for web apps from Firefox. It's a second Accessibility service that works in web browsers. " +
+        "It reads the address bar to notice the websites you chose: never the page or what you type there. " +
+        "If you have Firefox, it also notices which home screen icon you tap, to recognise Firefox's web apps. " +
+        "What it reads never leaves your phone."
 
 /** The required step, with the guided walkthrough and the Android 13+ "Restricted setting" detour when it applies. */
 @Composable

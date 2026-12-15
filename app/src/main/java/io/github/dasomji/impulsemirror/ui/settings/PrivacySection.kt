@@ -50,7 +50,8 @@ fun PrivacySection(onHelp: () -> Unit) {
 
     SettingsSection(
         "Privacy",
-        footer = "Everything stays on this phone. Export writes one JSON file in the same format as Impulse Mirror on iPhone; " +
+        footer =
+        "Your mirrors and reflections stay on this phone. Export writes one JSON file in the same format as Impulse Mirror on iPhone; " +
             "you choose where it goes."
     ) {
         SettingsRow(

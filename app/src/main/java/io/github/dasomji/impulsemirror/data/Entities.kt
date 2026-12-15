@@ -5,14 +5,16 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import io.github.dasomji.impulsemirror.domain.Browsers
 import io.github.dasomji.impulsemirror.domain.MirrorStyle
 import io.github.dasomji.impulsemirror.domain.ReachLike
+import io.github.dasomji.impulsemirror.domain.WebApp
 import io.github.dasomji.impulsemirror.domain.Website
 import java.time.Instant
 
 /**
- * A tracked app or website (iOS `Target` and `WebTarget`). An app is identified by its package name, a website by
- * its [Website.key], in the same unique column. Removal never deletes the row:
+ * A tracked app, website or web app (iOS `Target` and `WebTarget`). An app is identified by its package name, a
+ * website by its [Website.key] and a web app by its [WebApp.key], in the same unique column. Removal never deletes the row:
  * `isTracked = false` keeps the history and lets re-tracking resume it.
  */
 @Entity(tableName = "targets", indices = [Index(value = ["packageName"], unique = true)])
@@ -31,6 +33,12 @@ data class TargetEntity(
 
     /** The tracked domain when this is a website; null for an app. */
     val site: String? get() = Website.domain(packageName)
+
+    /** The installed web app this is; null for an app or a website. */
+    val webApp: WebApp? get() = WebApp.of(packageName)
+
+    /** Whether noticing it takes the optional website service: websites, and web apps in Firefox. */
+    val needsWebsiteAccess: Boolean get() = site != null || Browsers.hidesWebAppNames(webApp?.browser)
 }
 
 /** One distinct attempt to use a tracked app, bounded by the cooldown window (iOS `Reach`). */

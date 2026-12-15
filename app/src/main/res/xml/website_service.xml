@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Optional service for website mirrors. packageNames limits events to browsers; keep it in step with Browsers.all. -->
+<!-- Optional service for website mirrors. packageNames limits events to browsers; keep it in step with Browsers.all.
+     With Firefox installed the service adds taps on the home screen at runtime (docs/adr/0007-web-app-mirrors.md). -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"

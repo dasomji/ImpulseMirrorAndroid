@@ -119,7 +119,7 @@ fun MirrorStylesScreen(container: AppContainer, onBack: () -> Unit) {
                     val muted = target.mirrorStyle.isMuted(notificationsAllowed)
                     AppRow(
                         name = target.displayName,
-                        icon = remember(target.packageName) { container.installedApps.icon(target.packageName) },
+                        icon = remember(target.packageName) { container.iconFor(target.packageName) },
                         detail = target.mirrorStyle.label,
                         trailing = if (muted) {
                             {

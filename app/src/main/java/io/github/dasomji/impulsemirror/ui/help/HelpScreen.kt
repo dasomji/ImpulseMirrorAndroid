@@ -49,23 +49,27 @@ private val answers = listOf(
         "Why does it need Accessibility?",
         "It's the only way Android lets one app notice another one opening. Impulse Mirror only reads which app is " +
             "in front: never the screen, your messages or what you type. Website mirrors have their own, optional switch, " +
-            "which reads the address bar in web browsers and nothing else."
+            "which reads the address bar in web browsers. With Firefox installed it also notices which home screen icon you " +
+            "tap, to recognise Firefox's web apps."
     ),
     Answer(
         "How do website mirrors work?",
         "Add a site under Add a mirror and switch on Website access once. The mirror then appears when the site opens in " +
             "a supported browser: Chrome, Brave, Edge, Vivaldi, Firefox, DuckDuckGo, Samsung Internet and a few more. " +
-            "If you mirror the browser too, only one of them asks; both are counted."
+            "If you mirror the browser too, only one of them asks; both are counted. A site without an icon shows its first " +
+            "letter; add it again to look for one, its history stays."
     ),
     Answer(
         "What about web apps on my home screen?",
-        "They run inside your browser, but a browser's mirror lets them through. To reflect on them too, open the " +
-            "browser's mirror and turn off Skip web apps."
+        "Open a web app once, and it shows up under Add a mirror, where it can have its own mirror. Web apps from Firefox " +
+            "need Website access, and only ask when you open them from the home screen. Web apps without a mirror are " +
+            "let through, even if their browser has one; to change that, open the browser's mirror and turn off Skip web apps."
     ),
     Answer(
         "Is anything sent anywhere?",
-        "No. The app has no internet permission, so it can't send anything. Spoken reflections use Android's " +
-            "on-device recognizer where available. Export is the only way data leaves, and you choose where it goes."
+        "Your reflections and counts never leave this phone, unless you export them. The app goes online only when you " +
+            "add a website: it asks that site directly whether it exists and for its icon. Spoken reflections use " +
+            "Android's on-device recognizer where available."
     ),
     Answer(
         "The buttons on the reflection screen",

@@ -113,7 +113,7 @@ fun MirrorScreen(
             ).verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter).padding(bottom = Space.l)
         ) {
             banner()
-            if (target.site != null) WebsiteBanner(rememberSetupHealth(), Modifier.padding(top = Space.s, bottom = Space.m))
+            if (target.needsWebsiteAccess) WebsiteBanner(rememberSetupHealth(), Modifier.padding(top = Space.s, bottom = Space.m))
             state.pausedUntil?.let {
                 PausedBanner(
                     PausePhrase.describe(it, state.now, ZoneId.systemDefault()),

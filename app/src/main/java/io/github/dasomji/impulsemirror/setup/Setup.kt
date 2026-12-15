@@ -59,7 +59,7 @@ object Setup {
     fun health(context: Context): SetupHealth = SetupHealth(
         access = accessState(context, component(context), ServiceStatus.connected.value),
         websites = accessState(context, websiteComponent(context), ServiceStatus.websites.value),
-        hasWebsites = Websites.wanted,
+        hasWebsites = Websites.needed,
         notifications = ReflectNotification.canPost(context),
         battery = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName),
         microphone = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
