@@ -16,6 +16,8 @@ the original design history, see the
 
 - **A mirror before the apps you pick.** Open one of them and Impulse Mirror asks
   what brought you there. Type, speak, tap a guided answer, or skip straight in.
+- **Websites too.** Mirror `reddit.com` like an app. It works in Chrome, Brave,
+  Firefox, DuckDuckGo and other common browsers, and has its own optional switch.
 - **Your mirror.** Each app gets a page with how often you reached for it today,
   the last two weeks, the hours you reach for it most, and your own words.
 - **Three styles per app.** Standard (the full screen), Minimal (a notification
@@ -66,7 +68,9 @@ You can check every permission later in **Settings → Setup & permissions**.
 It's the only way Android lets one app notice another app opening. Impulse
 Mirror subscribes to window changes only, can't read screen content
 (`canRetrieveWindowContent="false"`), and has no internet permission, so nothing
-it sees can leave your phone. Details in
+it sees can leave your phone. Website mirrors use a second service that stays off
+until you want it: Android only wakes it in web browsers, and it reads only the
+address bar ([`docs/adr/0005-website-mirrors.md`](docs/adr/0005-website-mirrors.md)). Details in
 [`docs/adr/0001-interception-mechanism.md`](docs/adr/0001-interception-mechanism.md).
 
 ## Build from source
@@ -82,7 +86,7 @@ Contributor notes live in [`AGENTS.md`](AGENTS.md) and [`docs/agents/`](docs/age
 
 ## Differences from the iPhone app
 
-Website mirrors, the Mac app, Siri and Shortcuts, the weekly review and research
+The Mac app, Siri and Shortcuts, the weekly review and research
 sharing are not part of this port. The full list and the reasons are in
 [`docs/adr/0004-port-scope.md`](docs/adr/0004-port-scope.md).
 

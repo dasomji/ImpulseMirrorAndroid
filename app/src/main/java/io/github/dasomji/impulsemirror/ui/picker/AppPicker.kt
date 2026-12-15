@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,12 +32,17 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.dasomji.impulsemirror.container
+import io.github.dasomji.impulsemirror.domain.Website
+import io.github.dasomji.impulsemirror.ui.components.AddRow
 import io.github.dasomji.impulsemirror.ui.components.AppRow
 import io.github.dasomji.impulsemirror.ui.components.RowAccessory
 import io.github.dasomji.impulsemirror.ui.components.SectionLabel
@@ -49,6 +55,8 @@ import io.github.dasomji.impulsemirror.ui.theme.Space
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PickerScreen(vm: PickerViewModel, onDone: () -> Unit) {
+    // The text the sheet starts with; null while it is closed.
+    var addingWebsite by rememberSaveable { mutableStateOf<String?>(null) }
     Scaffold(
         containerColor = Im.colors.surface,
         topBar = {
@@ -65,24 +73,42 @@ fun PickerScreen(vm: PickerViewModel, onDone: () -> Unit) {
                 )
             )
         }
-    ) { padding -> AppPicker(vm, Modifier.padding(padding)) }
+    ) { padding -> AppPicker(vm, Modifier.padding(padding), onAddWebsite = { addingWebsite = it }) }
+    addingWebsite?.let { AddWebsiteSheet(initial = it, onAdd = vm::addWebsite, onDismiss = { addingWebsite = null }) }
 }
 
-/** Search + sectioned toggle list. Reused by onboarding's "Pick your apps" step. */
+/** Search + sectioned toggle list. Reused by onboarding's "Pick your apps" step, which leaves out [onAddWebsite]. */
 @Composable
-fun AppPicker(vm: PickerViewModel, modifier: Modifier = Modifier, header: (LazyListScope.() -> Unit)? = null) {
+fun AppPicker(
+    vm: PickerViewModel,
+    modifier: Modifier = Modifier,
+    onAddWebsite: ((initial: String) -> Unit)? = null,
+    header: (LazyListScope.() -> Unit)? = null
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val apps = LocalContext.current.container.installedApps
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Space.xl)) {
         header?.invoke(this)
         item(key = "search") { SearchField(state.query, vm::setQuery) }
+        // An address typed into the search field is most likely a website to add.
+        val searchedSite = if (onAddWebsite == null) null else Website.host(state.query)
+        if (onAddWebsite != null) {
+            item(key = "website") {
+                AddRow(
+                    searchedSite?.let { "Add $it" } ?: "Add a website",
+                    icon = Icons.Outlined.Language,
+                    modifier = Modifier.padding(horizontal = Space.s).padding(top = Space.s),
+                    onClick = { onAddWebsite(searchedSite.orEmpty()) }
+                )
+            }
+        }
         if (state.loading) {
             item(key = "loading") {
                 Box(Modifier.fillMaxWidth().padding(Space.xl), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = Im.colors.textSecondary)
                 }
             }
-        } else if (state.sections.isEmpty()) {
+        } else if (state.sections.isEmpty() && searchedSite == null) {
             item(key = "none") {
                 Text(
                     "No apps match “${state.query.trim()}”.",
@@ -104,7 +130,11 @@ fun AppPicker(vm: PickerViewModel, modifier: Modifier = Modifier, header: (LazyL
                 AppRow(
                     name = row.label,
                     icon = if (row.installed) apps.icon(row.packageName) else null,
-                    subtitle = if (row.installed) null else "Not installed",
+                    subtitle = when {
+                        row.website -> "Website"
+                        row.installed -> null
+                        else -> "Not installed"
+                    },
                     accessory = RowAccessory.None,
                     modifier = Modifier
                         .padding(horizontal = Space.s)

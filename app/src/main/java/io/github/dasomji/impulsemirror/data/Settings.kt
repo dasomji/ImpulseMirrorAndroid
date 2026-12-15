@@ -23,10 +23,10 @@ class Settings(context: Context) {
         get() = prefs.getBoolean(KEY_APP_LOCK, false)
         set(value) = prefs.edit().putBoolean(KEY_APP_LOCK, value).apply()
 
-    /** Set while the user is off in system Settings turning the service on, so it can bring them back. */
-    var awaitingAccessibility: Boolean
-        get() = prefs.getBoolean(KEY_AWAITING_ACCESS, false)
-        set(value) = prefs.edit().putBoolean(KEY_AWAITING_ACCESS, value).apply()
+    /** The service (class name) the user is off in system Settings turning on, so that one can bring them back. */
+    var awaitingAccessibility: String?
+        get() = prefs.getString(KEY_AWAITING_ACCESS, null)
+        set(value) = prefs.edit().putString(KEY_AWAITING_ACCESS, value).apply()
 
     /** Whether the user has seen how to answer a reflection (shown the first time they choose Standard). */
     var reflectionGuideSeen: Boolean
@@ -45,9 +45,14 @@ class Settings(context: Context) {
 
     fun stampCooldown(targetId: Long, at: Instant) = putInstant("cooldown.$targetId", at)
 
+    /** Whether opening one of this browser's installed web apps also opens its mirror; off unless asked for. */
+    fun countsWebApps(targetId: Long): Boolean = prefs.getBoolean(webAppsKey(targetId), false)
+
+    fun setCountsWebApps(targetId: Long, counts: Boolean) = prefs.edit().putBoolean(webAppsKey(targetId), counts).apply()
+
     /** Housekeeping when a target leaves the tracked set (iOS `Target.pruneResidue`). */
     fun forget(targetId: Long) {
-        prefs.edit().remove(appPauseKey(targetId)).remove("cooldown.$targetId").apply()
+        prefs.edit().remove(appPauseKey(targetId)).remove("cooldown.$targetId").remove(webAppsKey(targetId)).apply()
     }
 
     /** Emits the changed key (or null on first collection) whenever a preference changes. */
@@ -64,13 +69,15 @@ class Settings(context: Context) {
         prefs.edit().apply { if (value == null) remove(key) else putLong(key, value.toEpochMilli()) }.apply()
     }
 
+    private fun webAppsKey(targetId: Long) = "webApps.$targetId"
+
     private fun appPauseKey(targetId: Long) = "pause.app.$targetId"
 
     private companion object {
         const val KEY_ONBOARDED = "onboarding.complete"
         const val KEY_APP_LOCK = "appLock.enabled"
         const val KEY_PAUSE = "pause.global"
-        const val KEY_AWAITING_ACCESS = "setup.awaitingAccessibility"
+        const val KEY_AWAITING_ACCESS = "setup.awaitingService"
         const val KEY_REFLECTION_GUIDE = "guide.reflectionSeen"
     }
 }

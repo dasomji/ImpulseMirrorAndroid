@@ -48,7 +48,19 @@ private val answers = listOf(
     Answer(
         "Why does it need Accessibility?",
         "It's the only way Android lets one app notice another one opening. Impulse Mirror only reads which app is " +
-            "in front: never the screen, your messages or what you type."
+            "in front: never the screen, your messages or what you type. Website mirrors have their own, optional switch, " +
+            "which reads the address bar in web browsers and nothing else."
+    ),
+    Answer(
+        "How do website mirrors work?",
+        "Add a site under Add a mirror and switch on Website access once. The mirror then appears when the site opens in " +
+            "a supported browser: Chrome, Brave, Edge, Vivaldi, Firefox, DuckDuckGo, Samsung Internet and a few more. " +
+            "If you mirror the browser too, only one of them asks; both are counted."
+    ),
+    Answer(
+        "What about web apps on my home screen?",
+        "They run inside your browser, but a browser's mirror lets them through. To reflect on them too, open the " +
+            "browser's mirror and turn off Skip web apps."
     ),
     Answer(
         "Is anything sent anywhere?",
@@ -63,7 +75,7 @@ private val answers = listOf(
     ),
     Answer(
         "What counts as a reach?",
-        "Every time a mirrored app comes to the front from somewhere else. Switching back to it from the reflection, " +
+        "Every time a mirrored app or website comes to the front from somewhere else. Switching back to it from the reflection, " +
             "the keyboard or the notification shade doesn't count twice. Entries you write on purpose are journal " +
             "entries and aren't counted."
     ),

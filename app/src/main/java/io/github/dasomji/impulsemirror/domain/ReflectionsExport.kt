@@ -85,6 +85,7 @@ object ReflectionsExport {
 
     fun triggerName(surface: String): String = when (Surface.from(surface)) {
         Surface.AppOpen -> "reached for app"
+        Surface.Website -> "website"
         Surface.Manual -> "self-started"
         null -> surface.ifEmpty { "unknown" }
     }

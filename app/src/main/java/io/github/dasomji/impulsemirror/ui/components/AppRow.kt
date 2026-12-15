@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
@@ -99,11 +100,22 @@ fun AppRow(
 }
 
 @Composable
-fun AddMirrorRow(onClick: () -> Unit) {
+fun AddMirrorRow(onClick: () -> Unit) =
+    AddRow("Add a mirror", onClickLabel = "Choose an app or website to reflect on before opening", onClick = onClick)
+
+/** A row that adds something: an icon on a chip, aligned with the avatars around it. */
+@Composable
+fun AddRow(
+    label: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.Filled.Add,
+    onClickLabel: String? = null,
+    onClick: () -> Unit
+) {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = "Choose an app to reflect on before opening", onClick = onClick)
+            .clickable(onClickLabel = onClickLabel, onClick = onClick)
             .heightIn(min = Dimens.rowHeight)
             .padding(horizontal = Space.m),
         verticalAlignment = Alignment.CenterVertically
@@ -112,9 +124,9 @@ fun AddMirrorRow(onClick: () -> Unit) {
             Modifier.size(Dimens.chipSize).clip(RoundedCornerShape(12.dp)).background(Im.colors.chip),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.Add, contentDescription = null, tint = Im.colors.onChip)
+            Icon(icon, contentDescription = null, tint = Im.colors.onChip)
         }
         Spacer(Modifier.width(Space.m))
-        Text("Add a mirror", style = ImType.body, color = Im.colors.textSecondary)
+        Text(label, style = ImType.body, color = Im.colors.textSecondary)
     }
 }

@@ -25,7 +25,7 @@ class Exporter(private val context: Context, private val container: AppContainer
                 id = r.uuid,
                 at = Instant.ofEpochMilli(r.atMillis),
                 app = t?.displayName ?: "—",
-                appKey = t?.packageName,
+                appKey = t?.let { it.site ?: it.packageName },
                 surface = r.surface,
                 intercepted = r.intercepted,
                 reflection = r.reflection,
@@ -35,7 +35,7 @@ class Exporter(private val context: Context, private val container: AppContainer
         val apps = targets.map { t ->
             ReflectionsExport.SourceApp(
                 t.displayName,
-                t.packageName,
+                t.site ?: t.packageName,
                 periods[t.id].orEmpty().map { Instant.ofEpochMilli(it.startMillis) to it.endMillis?.let(Instant::ofEpochMilli) }
             )
         }

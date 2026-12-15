@@ -30,6 +30,9 @@ class ForegroundTracker(private val ownPackage: String) {
     val current: String? get() = foreground
 
     companion object {
+        /** Stands in for a browser's package while one of its installed web apps is in front. */
+        fun webApp(browserPackage: String) = "$browserPackage#webapp"
+
         /** System UI, the framework, and runtime-permission dialogs an app raises over itself. */
         val DEFAULT_TRANSPARENT = setOf(
             "com.android.systemui",

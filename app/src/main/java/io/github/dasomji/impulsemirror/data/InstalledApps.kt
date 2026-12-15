@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -41,6 +42,12 @@ class InstalledApps(private val context: Context) {
     fun isInstalled(packageName: String): Boolean = runCatching { pm.getApplicationInfo(packageName, 0) }.isSuccess
 
     fun launchIntent(packageName: String): Intent? = pm.getLaunchIntentForPackage(packageName)
+
+    /** The web browsers on this device: apps that open any web link. */
+    fun browserPackages(): Set<String> {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://")).addCategory(Intent.CATEGORY_BROWSABLE)
+        return pm.queryIntentActivities(intent, PackageManager.MATCH_ALL).map { it.activityInfo.packageName }.toSet()
+    }
 
     /** The packages of the device's home screens, which are never intercepted. */
     fun homePackages(): Set<String> {

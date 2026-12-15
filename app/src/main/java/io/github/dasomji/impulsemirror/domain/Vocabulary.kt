@@ -8,6 +8,9 @@ enum class Surface(val raw: String, val eventClass: String) {
     /** A tracked app came to the foreground and our interception saw it (Android's equivalent of iOS `appIntent`). */
     AppOpen("androidAppOpen", "open"),
 
+    /** A tracked website came up in a browser (Android's equivalent of iOS `safariExt`). */
+    Website("androidWebsite", "open"),
+
     /** A reflection the user started on purpose from the mirror: journaling, never counted as a reach. */
     Manual("manual", "journal")
     ;
