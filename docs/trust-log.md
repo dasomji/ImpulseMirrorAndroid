@@ -19,3 +19,9 @@ Precedents and actions under trust rules for ImpulseMirrorAndroid, newest last. 
 - Action: merged PRs #12–#15 (IMA-13 dictation fallback, IMA-14/15 zzz glyph and app icons, IMA-16 Mirror styles setting, IMA-17 intercept shield) with `--merge --match-head-commit`, receipts on each PR, CI `check-full` green on every head.
 - Review: Codex (gpt-6.1-sol, high) reviewed the stack; three findings (download-recognizer lifetime, stale speech callbacks, shield lifted by its own window event) were fixed before merging.
 - Note: #14 also carried a CI run cancelled by concurrency on the same commit; the merge check now ignores cancelled duplicates and still requires a green run.
+
+## 2026-12-15 · Merging website mirrors (IMA-20) after green CI
+- Case: IMA-20 adds an optional second accessibility service and a web-app switch, and reverses the website non-goal. Affected: only Daniel; undone with a revert PR.
+- Decision: Daniel, in the T3 thread that asked for the feature, after the hand-off that named the new permission and the untested browsers: "you can merge it once ci is green and then send me the apk via pi-telegram".
+- Scope: the IMA-20 PR only.
+- Rule: none (a one-off permission).

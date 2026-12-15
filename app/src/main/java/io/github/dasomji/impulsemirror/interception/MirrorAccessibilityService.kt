@@ -2,17 +2,24 @@ package io.github.dasomji.impulsemirror.interception
 
 import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
+import android.content.ComponentName
 import android.content.Intent
 import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.telecom.TelecomManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
 import io.github.dasomji.impulsemirror.MainActivity
 import io.github.dasomji.impulsemirror.container
 import io.github.dasomji.impulsemirror.data.TargetEntity
+import io.github.dasomji.impulsemirror.domain.BrowserWindow
+import io.github.dasomji.impulsemirror.domain.Browsers
 import io.github.dasomji.impulsemirror.domain.ForegroundTracker
 import io.github.dasomji.impulsemirror.domain.GateDecision
 import io.github.dasomji.impulsemirror.domain.ReassertGuard
+import io.github.dasomji.impulsemirror.domain.SiteTracker
+import io.github.dasomji.impulsemirror.domain.Website
 import io.github.dasomji.impulsemirror.reflection.ReflectionActivity
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -25,16 +32,27 @@ import kotlinx.coroutines.launch
 
 /**
  * Android's interception seam (docs/adr/0001-interception-mechanism.md). It listens only to window-state
- * changes and reads only their package name — never window content — to notice when a tracked app opens,
+ * changes and reads only their package and class name — never window content — to notice when a tracked app opens,
  * then shows the reflection screen, posts the Minimal notification, or just counts, as the gate decides.
+ * Websites go through the same gate; which one is open comes from [WebsiteAccessibilityService] (ADR 0005).
  */
 class MirrorAccessibilityService : AccessibilityService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var tracker: ForegroundTracker
     private lateinit var shield: Shield
+    private val sites = SiteTracker()
+    private val main = Handler(Looper.getMainLooper())
+    private val activities = HashMap<ComponentName, Boolean>()
+
+    /** A browser came up with a window that doesn't say yet whether it is a web app. */
+    private var undecided: Runnable? = null
 
     @Volatile private var tracked: Map<String, TargetEntity> = emptyMap()
+    private var domains: List<String> = emptyList()
     private var neverIntercept: Set<String> = emptySet()
+
+    /** The web browsers on this phone. */
+    private var browsers: Set<String> = emptySet()
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -44,12 +62,18 @@ class MirrorAccessibilityService : AccessibilityService() {
         refreshTransparentPackages()
         neverIntercept = NeverIntercept.packages(this)
         container.db.targets().observeTracked()
-            .onEach { list -> tracked = list.associateBy { it.packageName } }
+            .onEach { list ->
+                tracked = list.associateBy { it.packageName }
+                browsers = container.installedApps.browserPackages()
+                domains = list.mapNotNull { it.site }
+                Websites.wanted = domains.isNotEmpty()
+            }
             .launchIn(scope)
+        Websites.onPage = ::onPage
         ServiceStatus.connected.value = true
         // Guided setup sent the user to system Settings; take them straight back instead of leaving them there.
-        if (container.settings.awaitingAccessibility) {
-            container.settings.awaitingAccessibility = false
+        if (container.settings.awaitingAccessibility == javaClass.name) {
+            container.settings.awaitingAccessibility = null
             runCatching { startActivity(MainActivity.setupReturnIntent(this)) }
         }
     }
@@ -57,22 +81,87 @@ class MirrorAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || !::tracker.isInitialized) return
         val pkg = event.packageName?.toString()
+        val className = event.className?.toString()
+        val window = windowOf(pkg, className) ?: return awaitWindowKind(pkg, className)
+        if (pkg != null && pkg !in tracker.transparentPackages && pkg != packageName) settleWindowKind()
+        onWindow(window.takeIf { it.isNotEmpty() }, className)
+    }
+
+    /**
+     * What counts as being in front: the package, or a stand-in while a tracked browser shows an installed web app
+     * the user doesn't want counted. Null when a browser's window gives no clue either way.
+     */
+    private fun windowOf(pkg: String?, className: String?): String? {
+        val browser = tracked[pkg]?.takeIf { it.packageName in browsers } ?: return pkg.orEmpty()
+        if (container.settings.countsWebApps(browser.id)) return browser.packageName
+        val kind = BrowserWindow.of(className) { isActivity(ComponentName(browser.packageName, it)) }
+        val webApp = ForegroundTracker.webApp(browser.packageName)
+        return when (kind) {
+            BrowserWindow.WebApp -> webApp
+            BrowserWindow.Browser -> browser.packageName
+            BrowserWindow.Unknown -> tracker.current.takeIf { it == webApp || it == browser.packageName }
+        }
+    }
+
+    /** The activity usually follows its splash within a few frames; if it never does, treat it as the browser. */
+    private fun awaitWindowKind(pkg: String?, className: String?) {
+        if (undecided != null) return
+        undecided = Runnable {
+            undecided = null
+            onWindow(pkg, className)
+        }.also { main.postDelayed(it, WINDOW_KIND_MILLIS) }
+    }
+
+    private fun settleWindowKind() {
+        undecided?.let(main::removeCallbacks)
+        undecided = null
+    }
+
+    private fun isActivity(component: ComponentName): Boolean = activities.getOrPut(component) {
+        runCatching { packageManager.getActivityInfo(component, 0) }.isSuccess
+    }
+
+    private fun onWindow(pkg: String?, className: String?) {
         // The class name isn't reported for every window, so the app's own "Home is on screen" flag backs it up.
-        val ownVisit = event.className?.toString() == MainActivity::class.java.name || MainActivity.started
-        if (shield.isUp) liftShieldFor(pkg, event.className?.toString())
+        val ownVisit = className == MainActivity::class.java.name || MainActivity.started
+        if (shield.isUp) liftShieldFor(pkg, className)
+        val before = tracker.current
         val opened = tracker.onWindowChanged(pkg, ownVisit) { it in tracked && it !in neverIntercept }
+        if (tracker.current != before) {
+            sites.onForeground(tracker.current)
+            if (Browsers.addressBar(tracker.current) != null) Websites.requestRead?.invoke()
+        }
         if (opened == null) {
             Reflections.guard.reassert(pkg, System.currentTimeMillis())?.let { reassert(it) }
             return
         }
-        val target = tracked[opened] ?: return
+        open(tracked[opened] ?: return, inFront = opened)
+    }
+
+    /** The browser in front shows [host] (from [WebsiteAccessibilityService]). */
+    private fun onPage(browser: String, host: String) {
+        val page = sites.onPage(browser, host, System.currentTimeMillis()) { Website.match(it, domains) }
+        when (page) {
+            is SiteTracker.Page.Opened -> {
+                val target = tracked[Website.key(page.domain)] ?: return
+                // The browser's own mirror asked a moment ago: count the website, but don't ask twice in a row.
+                val alreadyAsked = tracked[browser]?.let { container.recorder.askedJustNow(it, Instant.now()) } == true
+                open(target, inFront = browser, alreadyAsked = alreadyAsked)
+            }
+            is SiteTracker.Page.Settling -> main.postDelayed({ Websites.requestRead?.invoke() }, page.millis)
+            SiteTracker.Page.Nothing -> Unit
+        }
+    }
+
+    /** A tracked app or website was just opened; [inFront] is the package on screen. */
+    private fun open(target: TargetEntity, inFront: String, alreadyAsked: Boolean = false) {
         if (isLockedOrInCall()) return
         // Decide now, inside the callback: pause, cooldown and style are all in memory or preferences.
         val now = Instant.now()
-        val decision = runCatching { container.recorder.decide(target, now) }.getOrNull() ?: return
-        if (decision == GateDecision.Present) shield.show(target.packageName)
+        val decision = runCatching { container.recorder.decide(target, now, alreadyAsked) }.getOrNull() ?: return
+        if (decision == GateDecision.Present) shield.show(inFront)
         scope.launch {
-            runCatching { handleOpen(target, decision, now) }.onFailure { shield.hide() }
+            runCatching { handleOpen(target, inFront, decision, now) }.onFailure { shield.hide() }
         }
     }
 
@@ -89,12 +178,12 @@ class MirrorAccessibilityService : AccessibilityService() {
         }
     }
 
-    private suspend fun handleOpen(target: TargetEntity, decision: GateDecision, now: Instant) {
+    private suspend fun handleOpen(target: TargetEntity, inFront: String, decision: GateDecision, now: Instant) {
         val outcome = container.recorder.record(target, decision, now)
         val reachId = outcome.reachId ?: return shield.hide()
         when (outcome.decision) {
             GateDecision.Present -> {
-                Reflections.guard.shown(ReassertGuard.Shown(target.packageName, target.id, reachId, System.currentTimeMillis()))
+                Reflections.guard.shown(ReassertGuard.Shown(inFront, target.id, reachId, System.currentTimeMillis()))
                 runCatching {
                     startActivity(
                         ReflectionActivity.intent(this, target = target, reachId = reachId)
@@ -148,10 +237,17 @@ class MirrorAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         Reflections.onReflectionShown = null
+        Websites.onPage = null
+        settleWindowKind()
         if (::shield.isInitialized) shield.hide()
         ServiceStatus.connected.value = false
         scope.cancel()
         super.onDestroy()
+    }
+
+    private companion object {
+        /** Longest wait for a browser window to say whether it is a web app. */
+        const val WINDOW_KIND_MILLIS = 400L
     }
 }
 
@@ -172,7 +268,8 @@ object Reflections {
     @Volatile var onReflectionShown: (() -> Unit)? = null
 }
 
-/** Whether the service is bound right now, for the in-app setup health. */
+/** Whether each service is bound right now, for the in-app setup health. */
 object ServiceStatus {
     val connected = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val websites = kotlinx.coroutines.flow.MutableStateFlow(false)
 }

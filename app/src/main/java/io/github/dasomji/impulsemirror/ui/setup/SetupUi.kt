@@ -53,13 +53,14 @@ import io.github.dasomji.impulsemirror.ui.theme.Space
 fun rememberSetupHealth(): SetupHealth {
     val context = LocalContext.current
     val connected by ServiceStatus.connected.collectAsState()
+    val websites by ServiceStatus.websites.collectAsState()
     var tick by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
         tick++
         onPauseOrDispose { }
     }
     var health by remember { mutableStateOf(Setup.health(context)) }
-    LaunchedEffect(tick, connected) { health = Setup.health(context) }
+    LaunchedEffect(tick, connected, websites) { health = Setup.health(context) }
     return health
 }
 
@@ -140,12 +141,16 @@ const val ACCESS_DISCLOSURE =
         "so the mirror can appear before the apps you chose. It doesn't read the screen, your messages or what you type, " +
         "and nothing leaves your phone."
 
+const val WEBSITE_DISCLOSURE =
+    "Only needed for website mirrors. It's a second Accessibility service that Android only wakes in web browsers. " +
+        "It reads the address bar to notice the websites you chose: never the page or what you type there, " +
+        "and nothing leaves your phone."
+
 /** The required step, with the guided walkthrough and the Android 13+ "Restricted setting" detour when it applies. */
 @Composable
 fun AccessibilityCard(health: SetupHealth, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val restricted = remember { Setup.mayBeRestricted(context) }
-    var showRestricted by rememberSaveable { mutableStateOf(false) }
     val running = health.access == AccessState.EnabledNotRunning
     PermissionCard(
         title = "Accessibility access",
@@ -160,7 +165,7 @@ fun AccessibilityCard(health: SetupHealth, modifier: Modifier = Modifier) {
         doneLabel = "Working",
         action = if (running) "Restart in Settings" else "Open Accessibility settings",
         onAction = {
-            context.container.settings.awaitingAccessibility = true
+            context.container.settings.awaitingAccessibility = Setup.component(context).className
             Setup.openAccessibility(context)
         }
     ) {
@@ -172,32 +177,71 @@ fun AccessibilityCard(health: SetupHealth, modifier: Modifier = Modifier) {
             "You'll come straight back here.",
             modifier = Modifier.padding(vertical = Space.xs)
         )
-        if (restricted) {
-            Column(
-                Modifier.fillMaxWidth().background(Im.colors.chip.copy(alpha = 0.5f), RoundedCornerShape(12.dp)).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(Space.s)
-            ) {
-                Text(
-                    "Switch greyed out, or a “Restricted setting” message?",
-                    style = ImType.label,
-                    color = Im.colors.textPrimary
-                )
-                if (!showRestricted) {
-                    Text(
-                        "Android does this for apps installed outside an app store. It takes three taps to allow.",
-                        style = ImType.caption,
-                        color = Im.colors.textSecondary
-                    )
-                    OutlineAction("Show me how") { showRestricted = true }
-                } else {
-                    Steps(
-                        "Open App info below.",
-                        "Tap ⋮ in the top right corner, then “Allow restricted settings”, and confirm.",
-                        "Come back and tap “Open Accessibility settings” again."
-                    )
-                    OutlineAction("Open App info") { Setup.openAppInfo(context) }
-                }
-            }
+        if (restricted) RestrictedHelp()
+    }
+}
+
+/** Website mirrors' own switch: a second service, so the main one can stay blind to what's on screen (ADR 0005). */
+@Composable
+fun WebsitesCard(health: SetupHealth, need: Need, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val restricted = remember { Setup.mayBeRestricted(context) }
+    val running = health.websites == AccessState.EnabledNotRunning
+    PermissionCard(
+        title = "Website access",
+        why = if (running) {
+            "Website access is switched on, but Android stopped it. Turn “Impulse Mirror websites” off and on again to restart it."
+        } else {
+            WEBSITE_DISCLOSURE
+        },
+        done = health.websites == AccessState.Working,
+        need = need,
+        modifier = modifier,
+        doneLabel = "Working",
+        action = if (running) "Restart in Settings" else "Open Accessibility settings",
+        onAction = {
+            context.container.settings.awaitingAccessibility = Setup.websiteComponent(context).className
+            Setup.openAccessibility(context, Setup.websiteComponent(context))
+        }
+    ) {
+        Steps(
+            "Tap the button below.",
+            "Find “Impulse Mirror websites”, next to “Impulse Mirror”.",
+            "Turn it on and tap Allow. You'll come straight back here.",
+            modifier = Modifier.padding(vertical = Space.xs)
+        )
+        if (restricted && !health.ready) RestrictedHelp()
+    }
+}
+
+/** The Android 13+ detour for apps installed from a file. */
+@Composable
+private fun RestrictedHelp() {
+    val context = LocalContext.current
+    var showRestricted by rememberSaveable { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().background(Im.colors.chip.copy(alpha = 0.5f), RoundedCornerShape(12.dp)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.s)
+    ) {
+        Text(
+            "Switch greyed out, or a “Restricted setting” message?",
+            style = ImType.label,
+            color = Im.colors.textPrimary
+        )
+        if (!showRestricted) {
+            Text(
+                "Android does this for apps installed outside an app store. It takes three taps to allow.",
+                style = ImType.caption,
+                color = Im.colors.textSecondary
+            )
+            OutlineAction("Show me how") { showRestricted = true }
+        } else {
+            Steps(
+                "Open App info below.",
+                "Tap ⋮ in the top right corner, then “Allow restricted settings”, and confirm.",
+                "Come back and tap “Open Accessibility settings” again."
+            )
+            OutlineAction("Open App info") { Setup.openAppInfo(context) }
         }
     }
 }
@@ -289,4 +333,11 @@ fun SetupBanner(health: SetupHealth, onFix: () -> Unit, modifier: Modifier = Mod
         Text(text, style = ImType.body, color = Im.colors.textSecondary)
         OutlineAction("Fix it", onClick = onFix)
     }
+}
+
+/** On a website's mirror: the main service works, but website access is off. */
+@Composable
+fun WebsiteBanner(health: SetupHealth, modifier: Modifier = Modifier) {
+    if (!health.ready || health.websites == AccessState.Working) return
+    WebsitesCard(health, Need.Required, modifier)
 }

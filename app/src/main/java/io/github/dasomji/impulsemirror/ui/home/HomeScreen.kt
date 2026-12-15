@@ -263,7 +263,7 @@ private fun EmptyState(onAdd: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(Space.m)
     ) {
         Text("No apps yet", style = ImType.headline, color = Im.colors.textPrimary)
-        Text("Add the apps you want to reflect on before opening.", style = ImType.body, color = Im.colors.textSecondary)
+        Text("Add the apps and websites you want to reflect on before opening.", style = ImType.body, color = Im.colors.textSecondary)
         PrimaryAction("Add a mirror", modifier = Modifier.padding(top = Space.m), onClick = onAdd)
     }
 }

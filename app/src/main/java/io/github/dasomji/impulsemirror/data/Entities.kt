@@ -7,10 +7,12 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import io.github.dasomji.impulsemirror.domain.MirrorStyle
 import io.github.dasomji.impulsemirror.domain.ReachLike
+import io.github.dasomji.impulsemirror.domain.Website
 import java.time.Instant
 
 /**
- * A tracked app (iOS `Target`). Identified on Android by its package name. Removal never deletes the row:
+ * A tracked app or website (iOS `Target` and `WebTarget`). An app is identified by its package name, a website by
+ * its [Website.key], in the same unique column. Removal never deletes the row:
  * `isTracked = false` keeps the history and lets re-tracking resume it.
  */
 @Entity(tableName = "targets", indices = [Index(value = ["packageName"], unique = true)])
@@ -26,6 +28,9 @@ data class TargetEntity(
     val style: String? = null
 ) {
     val mirrorStyle: MirrorStyle get() = MirrorStyle.from(style)
+
+    /** The tracked domain when this is a website; null for an app. */
+    val site: String? get() = Website.domain(packageName)
 }
 
 /** One distinct attempt to use a tracked app, bounded by the cooldown window (iOS `Reach`). */

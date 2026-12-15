@@ -15,8 +15,10 @@ import androidx.core.content.ContextCompat
 import io.github.dasomji.impulsemirror.interception.MirrorAccessibilityService
 import io.github.dasomji.impulsemirror.interception.ReflectNotification
 import io.github.dasomji.impulsemirror.interception.ServiceStatus
+import io.github.dasomji.impulsemirror.interception.WebsiteAccessibilityService
+import io.github.dasomji.impulsemirror.interception.Websites
 
-/** The accessibility service's state, as far as the app can tell. */
+/** An accessibility service's state, as far as the app can tell. */
 enum class AccessState {
     /** Switched on and bound: reflections work. */
     Working,
@@ -31,6 +33,10 @@ enum class AccessState {
 /** A snapshot of everything Impulse Mirror needs from Android. Only [access] is required. */
 data class SetupHealth(
     val access: AccessState,
+    /** The separate, optional service behind website mirrors. */
+    val websites: AccessState,
+    /** Whether any website is mirrored, so [websites] matters. */
+    val hasWebsites: Boolean,
     val notifications: Boolean,
     val battery: Boolean,
     val microphone: Boolean
@@ -38,7 +44,7 @@ data class SetupHealth(
     val ready get() = access == AccessState.Working
 
     /** Optional items still worth a look, for the Settings badge. */
-    val suggestions get() = listOf(notifications, battery).count { !it }
+    val suggestions get() = listOf(notifications, battery, !hasWebsites || websites == AccessState.Working).count { !it }
 }
 
 /**
@@ -48,26 +54,29 @@ data class SetupHealth(
 object Setup {
     fun component(context: Context) = ComponentName(context, MirrorAccessibilityService::class.java)
 
+    fun websiteComponent(context: Context) = ComponentName(context, WebsiteAccessibilityService::class.java)
+
     fun health(context: Context): SetupHealth = SetupHealth(
-        access = accessState(context),
+        access = accessState(context, component(context), ServiceStatus.connected.value),
+        websites = accessState(context, websiteComponent(context), ServiceStatus.websites.value),
+        hasWebsites = Websites.wanted,
         notifications = ReflectNotification.canPost(context),
         battery = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName),
         microphone = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     )
 
-    fun accessState(context: Context): AccessState {
-        val enabled = isServiceEnabled(context)
+    private fun accessState(context: Context, service: ComponentName, bound: Boolean): AccessState {
+        val enabled = isServiceEnabled(context, service)
         return when {
-            enabled && ServiceStatus.connected.value -> AccessState.Working
+            enabled && bound -> AccessState.Working
             enabled -> AccessState.EnabledNotRunning
             else -> AccessState.Off
         }
     }
 
-    private fun isServiceEnabled(context: Context): Boolean {
+    private fun isServiceEnabled(context: Context, service: ComponentName): Boolean {
         val list = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
-        val me = component(context)
-        return list.split(':').any { ComponentName.unflattenFromString(it) == me }
+        return list.split(':').any { ComponentName.unflattenFromString(it) == service }
     }
 
     /**
@@ -80,9 +89,9 @@ object Setup {
         return source != PackageInstaller.PACKAGE_SOURCE_STORE
     }
 
-    /** Opens this service's own page where the OEM supports it, else the Accessibility list with our row highlighted. */
-    fun openAccessibility(context: Context) {
-        val flat = component(context).flattenToString()
+    /** Opens the [service]'s own page where the OEM supports it, else the Accessibility list with our row highlighted. */
+    fun openAccessibility(context: Context, service: ComponentName = component(context)) {
+        val flat = service.flattenToString()
         val details = Intent(ACTION_ACCESSIBILITY_DETAILS).putExtra(Intent.EXTRA_COMPONENT_NAME, flat)
         val list = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
             .putExtra(EXTRA_FRAGMENT_ARG_KEY, flat)

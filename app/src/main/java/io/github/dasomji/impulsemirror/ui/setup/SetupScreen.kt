@@ -56,6 +56,7 @@ fun SetupScreen(onBack: () -> Unit) {
                 modifier = Modifier.padding(top = Space.s)
             )
             AccessibilityCard(health)
+            WebsitesCard(health, if (health.hasWebsites) Need.Recommended else Need.Optional)
             NotificationsCard(health, Need.Optional)
             BatteryCard(health)
             MicrophoneCard(health)

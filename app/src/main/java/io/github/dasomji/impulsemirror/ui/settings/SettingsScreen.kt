@@ -83,7 +83,12 @@ fun SettingsScreen(
             ).verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter).padding(bottom = Space.xl)
         ) {
             SettingsSection("Mirrors") {
-                SettingsRow("Your mirrors", icon = Icons.Outlined.Apps, subtitle = "Choose which apps to reflect on", onClick = onMirrors)
+                SettingsRow(
+                    "Your mirrors",
+                    icon = Icons.Outlined.Apps,
+                    subtitle = "Choose which apps and websites to reflect on",
+                    onClick = onMirrors
+                )
                 SettingsDivider()
                 SettingsRow(
                     "Mirror styles",

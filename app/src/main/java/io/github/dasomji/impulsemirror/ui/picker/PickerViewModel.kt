@@ -8,6 +8,7 @@ import io.github.dasomji.impulsemirror.data.InstalledApp
 import io.github.dasomji.impulsemirror.data.TargetEntity
 import io.github.dasomji.impulsemirror.domain.AppSearch
 import io.github.dasomji.impulsemirror.domain.SuggestedApps
+import io.github.dasomji.impulsemirror.domain.Website
 import io.github.dasomji.impulsemirror.interception.NeverIntercept
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,8 +17,15 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** One row in the picker: an installed app, a tracked app that was since uninstalled, or both. */
-data class PickerRow(val packageName: String, val label: String, val targetId: Long?, val tracked: Boolean, val installed: Boolean)
+/** One row in the picker: an installed app, a tracked app that was since uninstalled, or a website. */
+data class PickerRow(
+    val packageName: String,
+    val label: String,
+    val targetId: Long?,
+    val tracked: Boolean,
+    val installed: Boolean,
+    val website: Boolean = false
+)
 
 data class PickerSection(val title: String, val rows: List<PickerRow>)
 
@@ -56,6 +64,10 @@ class PickerViewModel(private val container: AppContainer, context: Context) : V
         }
     }
 
+    fun addWebsite(domain: String) = viewModelScope.launch {
+        container.db.targets().track(Website.key(domain), domain, System.currentTimeMillis())
+    }
+
     private fun build(apps: List<InstalledApp>, targets: List<TargetEntity>, q: String): PickerState {
         val byPkg = targets.associateBy { it.packageName }
         val installedPkgs = apps.map { it.packageName }.toSet()
@@ -63,7 +75,7 @@ class PickerViewModel(private val container: AppContainer, context: Context) : V
             val t = byPkg[app.packageName]
             PickerRow(app.packageName, app.label, t?.id, t?.isTracked == true, installed = true)
         } + targets.filter { it.isTracked && it.packageName !in installedPkgs }.map {
-            PickerRow(it.packageName, it.displayName, it.id, tracked = true, installed = false)
+            PickerRow(it.packageName, it.displayName, it.id, tracked = true, installed = false, website = it.site != null)
         }
         val trackedCount = rows.count { it.tracked }
         if (q.isNotBlank()) {

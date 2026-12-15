@@ -9,15 +9,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.InstallMobile
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -28,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,10 +51,13 @@ import io.github.dasomji.impulsemirror.ui.components.PauseSheet
 import io.github.dasomji.impulsemirror.ui.components.PausedBanner
 import io.github.dasomji.impulsemirror.ui.components.PrimaryAction
 import io.github.dasomji.impulsemirror.ui.components.SectionLabel
+import io.github.dasomji.impulsemirror.ui.components.SettingsDivider
 import io.github.dasomji.impulsemirror.ui.components.SettingsRow
 import io.github.dasomji.impulsemirror.ui.components.StatHeadline
 import io.github.dasomji.impulsemirror.ui.components.Zzz
 import io.github.dasomji.impulsemirror.ui.components.relativeTime
+import io.github.dasomji.impulsemirror.ui.setup.WebsiteBanner
+import io.github.dasomji.impulsemirror.ui.setup.rememberSetupHealth
 import io.github.dasomji.impulsemirror.ui.theme.Dimens
 import io.github.dasomji.impulsemirror.ui.theme.Im
 import io.github.dasomji.impulsemirror.ui.theme.ImType
@@ -105,6 +113,7 @@ fun MirrorScreen(
             ).verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter).padding(bottom = Space.l)
         ) {
             banner()
+            if (target.site != null) WebsiteBanner(rememberSetupHealth(), Modifier.padding(top = Space.s, bottom = Space.m))
             state.pausedUntil?.let {
                 PausedBanner(
                     PausePhrase.describe(it, state.now, ZoneId.systemDefault()),
@@ -175,6 +184,25 @@ fun MirrorScreen(
                     trailing = { Text(target.mirrorStyle.label, style = ImType.body, color = Im.colors.textSecondary) },
                     onClick = { styling = true }
                 )
+                state.skipsWebApps?.let { skips ->
+                    SettingsDivider()
+                    SettingsRow(
+                        "Skip web apps",
+                        icon = Icons.Outlined.InstallMobile,
+                        subtitle = "Sites you installed on your home screen open without asking or counting",
+                        modifier = Modifier.toggleable(value = skips, role = Role.Switch, onValueChange = vm::setSkipsWebApps),
+                        trailing = {
+                            Switch(
+                                checked = skips,
+                                onCheckedChange = null,
+                                colors = SwitchDefaults.colors(
+                                    checkedTrackColor = Im.colors.textPrimary,
+                                    checkedThumbColor = Im.colors.onInk
+                                )
+                            )
+                        }
+                    )
+                }
             }
             if (target.mirrorStyle.isMuted(notificationsAllowed)) {
                 Text(

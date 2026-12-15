@@ -9,8 +9,8 @@ The port follows the iOS app's product rules (reach-only model, 20 s cooldown, g
 - App lock relocks after ten seconds away instead of immediately, because Android leaves the app for the share sheet and for system Settings (`app/src/main/java/io/github/dasomji/impulsemirror/lock/AppLock.kt`).
 - The export writes iOS schema 8 with no Android-only fields, so files from both platforms read the same (`app/src/main/java/io/github/dasomji/impulsemirror/domain/ReflectionsExport.kt`).
 
-**Not ported:** website targets (Safari extension), the macOS app, Siri and Shortcuts intents, the weekly review ("Wrapped"), research sharing, JSON import, and the demo data seed.
+**Not ported:** the macOS app, Siri and Shortcuts intents, the weekly review ("Wrapped"), research sharing, JSON import, and the demo data seed.
 
 **Consequences**
 - v0.1 APKs are signed with a debug key; a release key is needed before publishing builds people update over time.
-- Website mirroring would need a browser-specific approach on Android and is the largest gap to iOS.
+- Website targets were left out of v0.1 and added later with an Android-specific approach (docs/adr/0005-website-mirrors.md).

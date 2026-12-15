@@ -10,6 +10,7 @@ import androidx.compose.runtime.key
 import io.github.dasomji.impulsemirror.MainActivity
 import io.github.dasomji.impulsemirror.container
 import io.github.dasomji.impulsemirror.data.TargetEntity
+import io.github.dasomji.impulsemirror.domain.Website
 import io.github.dasomji.impulsemirror.interception.Reflections
 import io.github.dasomji.impulsemirror.ui.theme.ImpulseMirrorTheme
 
@@ -73,6 +74,12 @@ class ReflectionActivity : ComponentActivity() {
 
     private val actions = object : ReflectionActions {
         override fun openTarget(packageName: String): Boolean {
+            // A browser is right underneath, still on the page. Launching it would leave a web app, or a page opened
+            // inside another app, for the browser's last tab.
+            if (Website.domain(packageName) != null || packageName in container.installedApps.browserPackages()) {
+                leave()
+                return true
+            }
             val launch = container.installedApps.launchIntent(packageName) ?: return false
             shownReach?.let(Reflections.guard::resolved)
             startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

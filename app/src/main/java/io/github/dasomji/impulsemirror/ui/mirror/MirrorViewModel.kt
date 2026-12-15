@@ -31,7 +31,9 @@ data class MirrorState(
     val hourly: List<Int> = List(24) { 0 },
     val peakNote: String? = null,
     val recentWords: List<ReachEntity> = emptyList(),
-    val pausedUntil: Instant? = null
+    val pausedUntil: Instant? = null,
+    /** For a browser: whether its installed web apps are let through. Null for anything else. */
+    val skipsWebApps: Boolean? = null
 )
 
 /** One app's mirror (iOS `MirrorView`). */
@@ -40,6 +42,8 @@ class MirrorViewModel(
     private val targetId: Long,
     private val zone: ZoneId = ZoneId.systemDefault()
 ) : ViewModel() {
+    private val browsers = container.installedApps.browserPackages()
+
     val state: StateFlow<MirrorState> = combine(
         container.db.targets().observe(targetId),
         container.db.reaches().observeForTarget(targetId),
@@ -81,7 +85,8 @@ class MirrorViewModel(
             hourly = hourly,
             peakNote = MirrorStats.peakWindowNote(target.displayName, hourly),
             recentWords = all.filter { !it.reflection.isNullOrBlank() }.sortedByDescending { it.atMillis }.take(3),
-            pausedUntil = container.settings.appPauseUntil(targetId)?.takeIf { it.isAfter(now) }
+            pausedUntil = container.settings.appPauseUntil(targetId)?.takeIf { it.isAfter(now) },
+            skipsWebApps = if (target.packageName in browsers) !container.settings.countsWebApps(targetId) else null
         )
     }
 
@@ -89,6 +94,8 @@ class MirrorViewModel(
         val t = container.db.targets().get(targetId) ?: return@launch
         container.db.targets().update(t.copy(style = style.raw))
     }
+
+    fun setSkipsWebApps(skips: Boolean) = container.settings.setCountsWebApps(targetId, !skips)
 
     fun pause(preset: PausePreset) = container.settings.setAppPauseUntil(targetId, preset.endDate(Instant.now(), zone))
 

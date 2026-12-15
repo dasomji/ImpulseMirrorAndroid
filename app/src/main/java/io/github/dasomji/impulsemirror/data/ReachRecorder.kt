@@ -2,7 +2,10 @@ package io.github.dasomji.impulsemirror.data
 
 import io.github.dasomji.impulsemirror.domain.GateDecision
 import io.github.dasomji.impulsemirror.domain.InterceptionGate
+import io.github.dasomji.impulsemirror.domain.MirrorStyle
+import io.github.dasomji.impulsemirror.domain.SilentReason
 import io.github.dasomji.impulsemirror.domain.Surface
+import io.github.dasomji.impulsemirror.domain.isWithinCooldown
 import java.time.Instant
 import java.util.UUID
 
@@ -21,9 +24,10 @@ class ReachRecorder(private val db: AppDatabase, private val settings: Settings,
     /**
      * The gate's decision for this open, arming the cooldown when it should. Synchronous (preferences only),
      * so the service can act on it within the accessibility callback, before anything touches the database.
+     * With [alreadyAsked] the open is counted but doesn't ask again.
      */
-    fun decide(target: TargetEntity, now: Instant = Instant.now()): GateDecision {
-        val decision = InterceptionGate.decide(
+    fun decide(target: TargetEntity, now: Instant = Instant.now(), alreadyAsked: Boolean = false): GateDecision {
+        val gate = InterceptionGate.decide(
             now = now,
             lastStamp = settings.cooldownStamp(target.id),
             globalPauseUntil = settings.globalPauseUntil,
@@ -31,9 +35,16 @@ class ReachRecorder(private val db: AppDatabase, private val settings: Settings,
             style = target.mirrorStyle,
             notificationsAllowed = notificationsAllowed()
         )
+        val asks = gate == GateDecision.Present || gate == GateDecision.Notify
+        val decision = if (alreadyAsked && asks) GateDecision.Silent(SilentReason.CountingOnly) else gate
         if (decision.armsCooldown) settings.stampCooldown(target.id, now)
         return decision
     }
+
+    /** Whether [target]'s own question was asked or answered within the cooldown window. */
+    fun askedJustNow(target: TargetEntity, now: Instant): Boolean =
+        target.mirrorStyle.effective(notificationsAllowed()) != MirrorStyle.Count &&
+            isWithinCooldown(settings.cooldownStamp(target.id), now)
 
     /** Records the reach [decision] calls for, if any. */
     suspend fun record(target: TargetEntity, decision: GateDecision, now: Instant = Instant.now()): InterceptOutcome {
@@ -43,7 +54,7 @@ class ReachRecorder(private val db: AppDatabase, private val settings: Settings,
                     uuid = UUID.randomUUID().toString(),
                     targetId = target.id,
                     atMillis = now.toEpochMilli(),
-                    surface = Surface.AppOpen.raw,
+                    surface = (if (target.site != null) Surface.Website else Surface.AppOpen).raw,
                     intercepted = decision == GateDecision.Present || decision == GateDecision.Notify
                 )
             )

@@ -50,6 +50,13 @@ class ExportTest {
         assertEquals("reached for app", skipped.trigger)
     }
 
+    @Test fun `website reaches count and carry the iOS trigger name`() {
+        val row = ReflectionsExport.build(listOf(src("w", 9, surface = Surface.Website.raw)), emptyList(), zone, now).reaches.single()
+        assertTrue(row.counted)
+        assertEquals("open", row.event)
+        assertEquals("website", row.trigger)
+    }
+
     @Test fun `day grid marks partial days and counts only reaches`() {
         assertEquals(2, payload.days.size)
         val (first, today) = payload.days
