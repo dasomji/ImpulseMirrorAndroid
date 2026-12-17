@@ -12,7 +12,44 @@ class ForegroundTrackerTest {
             ForegroundTracker.DEFAULT_TRANSPARENT + "com.google.android.inputmethod.latin"
     }
 
-    private fun feed(pkg: String?, ownVisit: Boolean = false) = t.onWindowChanged(pkg, ownVisit) { it in tracked }
+    private fun feed(pkg: String?, ownVisit: Boolean = false, hidden: Boolean = false, at: Long = 0L) =
+        t.onWindowChanged(pkg, ownVisit, hidden, at) { it in tracked }
+
+    @Test
+    fun unlockingBackIntoTheAppIsNotAnOpen() {
+        feed("launcher")
+        feed("com.reddit.frontpage")
+        t.onScreenOff()
+        // The lock screen, and on some phones the launcher or an always-on display.
+        assertNull(feed("com.samsung.android.app.aodservice", hidden = true))
+        assertNull(feed("launcher", hidden = true))
+        t.onAwake(10_000)
+        assertNull(feed("launcher", at = 10_200)) // the unlock animation
+        assertNull(feed("com.reddit.frontpage", at = 10_400))
+        assertEquals("com.reddit.frontpage", t.current)
+        // Leaving it afterwards and coming back is a real open.
+        feed("launcher", at = 10_500)
+        assertEquals("com.reddit.frontpage", feed("com.reddit.frontpage", at = 10_600))
+    }
+
+    @Test
+    fun afterTheUnlockMomentHomeIsAChoice() {
+        feed("launcher")
+        feed("com.reddit.frontpage")
+        t.onScreenOff()
+        t.onAwake(10_000)
+        assertNull(feed("launcher", at = 11_500))
+        assertEquals("com.reddit.frontpage", feed("com.reddit.frontpage", at = 12_000))
+    }
+
+    @Test
+    fun wakingOnAnotherAppStillCountsTheTrackedOne() {
+        feed("launcher")
+        t.onScreenOff()
+        t.onAwake(10_000)
+        assertNull(feed("launcher", at = 10_100)) // the screen went off on Home: Home is where it resumes
+        assertEquals("com.reddit.frontpage", feed("com.reddit.frontpage", at = 10_400))
+    }
 
     @Test
     fun opensFireOnceOnTransition() {

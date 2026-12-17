@@ -20,12 +20,12 @@ The accessibility service and overlay cannot be exercised by JVM tests. On an em
 
 1. `./gradlew installDebug`, open Impulse Mirror and finish onboarding (grant each permission from its step).
 2. Track an app (for example Settings or Chrome), open it from the launcher: the reflection screen must appear before it.
-3. Continue to the app, leave and reopen within 20 s: no second prompt. Reopen after the window: prompt again.
+3. Continue to the app, leave and reopen within 20 s: no second prompt. Reopen after the window: prompt again. With the app in front, wait 20 s, turn the screen off, on and unlock: no prompt.
 4. Pause all reflections, reopen the app: no prompt, and the mirror counts the reach as slid by.
 
 When mirror styles change, also:
 
-5. Set a tracked app to Smart and open it: the reflection screen. Leave it and reopen after 20 s: no prompt, but the mirror counts it. Turn the screen off and on, reopen: a notification. Reopen after 20 s: nothing again.
+5. Set a tracked app to Smart and open it: the reflection screen. Leave it and reopen after 20 s: no prompt, but the mirror counts it. Turn the screen off and on, unlock into it: nothing. Leave it and reopen: a notification. Reopen after 20 s: nothing again.
 
 When website mirrors or browser handling change, also:
 

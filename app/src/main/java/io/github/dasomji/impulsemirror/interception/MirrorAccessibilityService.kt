@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.telecom.TelecomManager
 import android.view.accessibility.AccessibilityEvent
@@ -68,10 +69,21 @@ class MirrorAccessibilityService : AccessibilityService() {
     /** The web browsers on this phone. */
     private var browsers: Set<String> = emptySet()
 
-    /** Screen off ends what Smart mirrors treat as one sitting (docs/adr/0008-smart-mirror-style.md). */
+    /**
+     * Screen off ends what Smart mirrors treat as one sitting (docs/adr/0008-smart-mirror-style.md); unlocking
+     * back into the app that was in front is not a new open.
+     */
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_OFF) container.settings.screenOffAt = Instant.now()
+            if (!::tracker.isInitialized) return
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    container.settings.screenOffAt = Instant.now()
+                    tracker.onScreenOff()
+                }
+                Intent.ACTION_USER_PRESENT -> tracker.onAwake(SystemClock.uptimeMillis())
+                Intent.ACTION_SCREEN_ON -> if (!isScreenHidden()) tracker.onAwake(SystemClock.uptimeMillis())
+            }
         }
     }
     private var screenOffRegistered = false
@@ -95,7 +107,12 @@ class MirrorAccessibilityService : AccessibilityService() {
             .launchIn(scope)
         browsers = container.installedApps.browserPackages()
         if (!screenOffRegistered) {
-            ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
+            ContextCompat.registerReceiver(this, screenOff, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
             screenOffRegistered = true
         }
         Websites.onPage = ::onPage
@@ -162,7 +179,11 @@ class MirrorAccessibilityService : AccessibilityService() {
         val ownVisit = className == MainActivity::class.java.name || MainActivity.started
         if (shield.isUp) liftShieldFor(pkg, className)
         val before = tracker.current
-        val opened = tracker.onWindowChanged(pkg, ownVisit) { it in tracked && it !in neverIntercept }
+        // Waking the phone shows the lock screen, and on some phones the launcher or an always-on display, before
+        // the app that was in front comes back. None of that is the user leaving or opening anything.
+        val opened = tracker.onWindowChanged(pkg, ownVisit, isScreenHidden(), SystemClock.uptimeMillis()) {
+            it in tracked && it !in neverIntercept
+        }
         if (tracker.current != before) {
             sites.onForeground(tracker.current)
             if (Browsers.addressBar(tracker.current) != null) Websites.requestRead?.invoke()
@@ -255,6 +276,12 @@ class MirrorAccessibilityService : AccessibilityService() {
         val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
         val mode = getSystemService(AudioManager::class.java)?.mode ?: AudioManager.MODE_NORMAL
         return locked || mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
+    }
+
+    /** The screen is off, or on but still locked. */
+    private fun isScreenHidden(): Boolean {
+        val asleep = getSystemService(PowerManager::class.java)?.isInteractive == false
+        return asleep || getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
     }
 
     /** Keyboards change per user; their windows must not read as leaving the app. */
