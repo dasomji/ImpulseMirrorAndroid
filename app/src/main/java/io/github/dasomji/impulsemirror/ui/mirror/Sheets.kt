@@ -81,9 +81,10 @@ fun StyleSheet(
                 modifier = Modifier.padding(top = Space.xs, bottom = Space.l)
             )
             MirrorStylePicker(app = app, picked = picked, onPick = { picked = it })
-            if (picked == MirrorStyle.Notification && !notificationsAllowed) {
+            val withoutNotifications = picked.withoutNotifications
+            if (withoutNotifications != null && !notificationsAllowed) {
                 Text(
-                    "Notifications are off. Turn them on in Settings to use ${MirrorStyle.Notification.label}.",
+                    "Notifications are off, so ${picked.label} would be $withoutNotifications. Turn them on in Settings to use it fully.",
                     style = ImType.body,
                     color = Im.colors.textPrimary,
                     modifier = Modifier.padding(top = Space.m)
@@ -97,7 +98,7 @@ fun StyleSheet(
                 modifier = Modifier.padding(top = Space.l)
             )
             PrimaryAction("Done", modifier = Modifier.padding(top = Space.l)) {
-                if (picked == MirrorStyle.Screen && !settings.reflectionGuideSeen) guiding = true else onPick(picked)
+                if (picked.showsScreen && !settings.reflectionGuideSeen) guiding = true else onPick(picked)
             }
         }
     }

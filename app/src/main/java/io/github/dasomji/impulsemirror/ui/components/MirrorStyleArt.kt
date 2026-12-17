@@ -61,6 +61,17 @@ fun MirrorStyleArt(style: MirrorStyle, modifier: Modifier = Modifier) {
                     Box(Modifier.size(46.dp).background(Im.colors.chip, CircleShape))
                     Spacer(Modifier.weight(1f))
                 }
+                MirrorStyle.Smart -> {
+                    // The screen once a day, faded; a notification after the screen was off.
+                    Banner()
+                    Spacer(Modifier.height(10.dp))
+                    Line(0.88f, Im.colors.textTertiary)
+                    Line(0.72f, Im.colors.textTertiary)
+                    Line(0.42f, Im.colors.textTertiary)
+                    Spacer(Modifier.weight(1f))
+                    Text("1× a day", style = ImType.caption, color = Im.colors.textSecondary)
+                    Spacer(Modifier.height(6.dp))
+                }
                 MirrorStyle.Notification -> {
                     Banner()
                     Spacer(Modifier.weight(1f))
@@ -76,9 +87,9 @@ fun MirrorStyleArt(style: MirrorStyle, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Line(fraction: Float) {
+private fun Line(fraction: Float, color: androidx.compose.ui.graphics.Color = Im.colors.textPrimary) {
     Box(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth(fraction).height(6.dp).background(Im.colors.textPrimary, CircleShape))
+        Box(Modifier.fillMaxWidth(fraction).height(6.dp).background(color, CircleShape))
     }
 }
 

@@ -193,7 +193,7 @@ private fun StyleStep(container: AppContainer, onNext: (standard: Boolean) -> Un
         PrimaryAction("Continue", modifier = Modifier.padding(horizontal = Dimens.gutter, vertical = Space.m)) {
             scope.launch {
                 container.db.targets().observeTracked().first().forEach { container.db.targets().update(it.copy(style = chosen.raw)) }
-                onNext(chosen == MirrorStyle.Screen)
+                onNext(chosen.showsScreen)
             }
         }
     }
@@ -217,7 +217,7 @@ private fun PermissionsStep(container: AppContainer, onNext: () -> Unit) {
     val scope = rememberCoroutineScope()
     var needsNotifications by rememberSaveable { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        needsNotifications = container.db.targets().observeTracked().first().any { it.mirrorStyle == MirrorStyle.Notification }
+        needsNotifications = container.db.targets().observeTracked().first().any { it.mirrorStyle.usesNotifications }
     }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.m)) {

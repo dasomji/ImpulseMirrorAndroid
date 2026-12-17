@@ -254,7 +254,7 @@ fun NotificationsCard(health: SetupHealth, need: Need, modifier: Modifier = Modi
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { asked = true }
     PermissionCard(
         title = "Notifications",
-        why = "Used by the Minimal mirror style: a quiet notification you can answer without leaving the app. " +
+        why = "Used by the Minimal and Smart mirror styles: a quiet notification you can answer without leaving the app. " +
             "The other styles don't need it.",
         done = health.notifications,
         need = need,

@@ -23,13 +23,17 @@ The accessibility service and overlay cannot be exercised by JVM tests. On an em
 3. Continue to the app, leave and reopen within 20 s: no second prompt. Reopen after the window: prompt again.
 4. Pause all reflections, reopen the app: no prompt, and the mirror counts the reach as slid by.
 
+When mirror styles change, also:
+
+5. Set a tracked app to Smart and open it: the reflection screen. Leave it and reopen after 20 s: no prompt, but the mirror counts it. Turn the screen off and on, reopen: a notification. Reopen after 20 s: nothing again.
+
 When website mirrors or browser handling change, also:
 
-5. Add a website, switch on Website access, open a link to it in Chrome and in Firefox: the reflection must appear at once. Typing its address without submitting must not.
-6. Leave the browser on that site for 20 s, then open a link to another site: no prompt and no reach.
-7. Mirror Chrome, install a PWA and open it: no prompt. Turn off Skip web apps on Chrome's mirror and reopen it after 20 s: prompt, and Skip returns to the PWA.
-8. Install a PWA from Brave and one from Firefox and open each once: both are listed under Add a Mirror. Mirror them and reopen after 20 s: each asks with its own name, and Skip returns to it. A link opened in Firefox from another app must not ask.
-9. Add a site that exists: its icon shows on its row, in light and dark. Add a made-up one, and any site in airplane mode: a warning with Try Again and Add Anyway.
+6. Add a website, switch on Website access, open a link to it in Chrome and in Firefox: the reflection must appear at once. Typing its address without submitting must not.
+7. Leave the browser on that site for 20 s, then open a link to another site: no prompt and no reach.
+8. Mirror Chrome, install a PWA and open it: no prompt. Turn off Skip web apps on Chrome's mirror and reopen it after 20 s: prompt, and Skip returns to the PWA.
+9. Install a PWA from Brave and one from Firefox and open each once: both are listed under Add a Mirror. Mirror them and reopen after 20 s: each asks with its own name, and Skip returns to it. A link opened in Firefox from another app must not ask.
+10. Add a site that exists: its icon shows on its row, in light and dark. Add a made-up one, and any site in airplane mode: a warning with Try Again and Add Anyway.
 
 `uiautomator dump` suspends accessibility services while it runs; use screenshots and `dumpsys activity activities` instead.
 

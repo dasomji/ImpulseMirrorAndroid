@@ -2,8 +2,11 @@ package io.github.dasomji.impulsemirror.interception
 
 import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
@@ -11,6 +14,7 @@ import android.os.SystemClock
 import android.telecom.TelecomManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
+import androidx.core.content.ContextCompat
 import io.github.dasomji.impulsemirror.MainActivity
 import io.github.dasomji.impulsemirror.container
 import io.github.dasomji.impulsemirror.data.TargetEntity
@@ -39,6 +43,7 @@ import kotlinx.coroutines.launch
  * changes and reads only their package and class name (and the name of an installed web app, which is its window's
  * title) — never window content — to notice when a tracked app opens,
  * then shows the reflection screen, posts the Minimal notification, or just counts, as the gate decides.
+ * It also notes when the screen goes off, which is when a Smart mirror may ask again (ADR 0008).
  * Websites go through the same gate; which one is open comes from [WebsiteAccessibilityService] (ADR 0005).
  */
 class MirrorAccessibilityService : AccessibilityService() {
@@ -63,6 +68,14 @@ class MirrorAccessibilityService : AccessibilityService() {
     /** The web browsers on this phone. */
     private var browsers: Set<String> = emptySet()
 
+    /** Screen off ends what Smart mirrors treat as one sitting (docs/adr/0008-smart-mirror-style.md). */
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_OFF) container.settings.screenOffAt = Instant.now()
+        }
+    }
+    private var screenOffRegistered = false
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         tracker = ForegroundTracker(packageName)
@@ -81,6 +94,10 @@ class MirrorAccessibilityService : AccessibilityService() {
             }
             .launchIn(scope)
         browsers = container.installedApps.browserPackages()
+        if (!screenOffRegistered) {
+            ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
+            screenOffRegistered = true
+        }
         Websites.onPage = ::onPage
         Websites.onHomeTap = { webAppNames.onHomeTap(it, SystemClock.uptimeMillis()) }
         ServiceStatus.connected.value = true
@@ -258,6 +275,8 @@ class MirrorAccessibilityService : AccessibilityService() {
         Reflections.onReflectionShown = null
         Websites.onPage = null
         Websites.onHomeTap = null
+        if (screenOffRegistered) runCatching { unregisterReceiver(screenOff) }
+        screenOffRegistered = false
         settleWindowKind()
         if (::shield.isInitialized) shield.hide()
         ServiceStatus.connected.value = false

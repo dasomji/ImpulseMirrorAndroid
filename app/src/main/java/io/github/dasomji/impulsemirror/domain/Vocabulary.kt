@@ -45,15 +45,19 @@ enum class InputMethod(val raw: String) {
     }
 }
 
-/** How a mirror asks (iOS `MirrorStyle`). */
+/** How a mirror asks (iOS `MirrorStyle`; Smart is Android's own, docs/adr/0008-smart-mirror-style.md). */
 enum class MirrorStyle(val raw: String, val label: String) {
     Screen("screen", "Standard"),
+    Smart("smart", "Smart"),
     Notification("notification", "Minimal"),
     Count("count", "Silent")
     ;
 
     fun blurb(app: String): String = when (this) {
         Screen -> "The reflection screen opens before $app does. You can write something, or skip straight through."
+        Smart ->
+            "The reflection screen opens the first time you open $app each day. After that it only counts. " +
+                "Once your screen has been off, the next open asks with a notification instead."
         Notification -> "A notification asks you to reflect every time you open $app. Reply right from the notification."
         Count -> "No reflections. Your mirror keeps counting every time you open $app."
     }
@@ -61,7 +65,19 @@ enum class MirrorStyle(val raw: String, val label: String) {
     /** Minimal falls back to Silent while notifications are off. */
     fun effective(notificationsAllowed: Boolean): MirrorStyle = if (this == Notification && !notificationsAllowed) Count else this
 
-    fun isMuted(notificationsAllowed: Boolean): Boolean = effective(notificationsAllowed) != this
+    /** Whether it asks with a notification at times; Smart without them asks only with the screen, once a day. */
+    val usesNotifications: Boolean get() = this == Notification || this == Smart
+
+    /** Whether it shows the reflection screen at times, so choosing it first shows how a reflection is answered. */
+    val showsScreen: Boolean get() = this == Screen || this == Smart
+
+    /** What this style does while notifications are off; null when they don't matter to it. */
+    val withoutNotifications: String?
+        get() = when (this) {
+            Notification -> "just counting"
+            Smart -> "only asking with the screen, once a day"
+            else -> null
+        }
 
     companion object {
         val Default = Screen

@@ -4,9 +4,11 @@ import io.github.dasomji.impulsemirror.domain.GateDecision
 import io.github.dasomji.impulsemirror.domain.InterceptionGate
 import io.github.dasomji.impulsemirror.domain.MirrorStyle
 import io.github.dasomji.impulsemirror.domain.SilentReason
+import io.github.dasomji.impulsemirror.domain.SmartMemory
 import io.github.dasomji.impulsemirror.domain.Surface
 import io.github.dasomji.impulsemirror.domain.isWithinCooldown
 import java.time.Instant
+import java.time.ZoneId
 import java.util.UUID
 
 /** The outcome of one foreground event of a tracked app. */
@@ -26,25 +28,50 @@ class ReachRecorder(private val db: AppDatabase, private val settings: Settings,
      * so the service can act on it within the accessibility callback, before anything touches the database.
      * With [alreadyAsked] the open is counted but doesn't ask again.
      */
-    fun decide(target: TargetEntity, now: Instant = Instant.now(), alreadyAsked: Boolean = false): GateDecision {
+    fun decide(
+        target: TargetEntity,
+        now: Instant = Instant.now(),
+        alreadyAsked: Boolean = false,
+        zone: ZoneId = ZoneId.systemDefault()
+    ): GateDecision {
+        val smart = target.mirrorStyle == MirrorStyle.Smart
         val gate = InterceptionGate.decide(
             now = now,
             lastStamp = settings.cooldownStamp(target.id),
             globalPauseUntil = settings.globalPauseUntil,
             appPauseUntil = settings.appPauseUntil(target.id),
             style = target.mirrorStyle,
-            notificationsAllowed = notificationsAllowed()
+            notificationsAllowed = notificationsAllowed(),
+            smart = if (smart) smartMemory(target.id, zone) else SmartMemory.Fresh
         )
-        val asks = gate == GateDecision.Present || gate == GateDecision.Notify
-        val decision = if (alreadyAsked && asks) GateDecision.Silent(SilentReason.CountingOnly) else gate
+        val decision = if (alreadyAsked && gate.asks) GateDecision.Silent(SilentReason.CountingOnly) else gate
         if (decision.armsCooldown) settings.stampCooldown(target.id, now)
+        // Only an open that reached the gate's style choice moves Smart along; an echo or a paused open doesn't.
+        if (smart && (decision.asks || decision == GateDecision.Silent(SilentReason.CountingOnly))) {
+            settings.rememberSmartOpen(target.id, now, asked = decision.asks, screen = decision == GateDecision.Present)
+        }
         return decision
     }
 
+    private fun smartMemory(targetId: Long, zone: ZoneId) = SmartMemory(
+        screenAt = settings.smartScreenAt(targetId),
+        askedAt = settings.smartAskedAt(targetId),
+        screenOffAt = settings.screenOffAt,
+        zone = zone
+    )
+
     /** Whether [target]'s own question was asked or answered within the cooldown window. */
-    fun askedJustNow(target: TargetEntity, now: Instant): Boolean =
-        target.mirrorStyle.effective(notificationsAllowed()) != MirrorStyle.Count &&
-            isWithinCooldown(settings.cooldownStamp(target.id), now)
+    fun askedJustNow(target: TargetEntity, now: Instant): Boolean {
+        if (!isWithinCooldown(settings.cooldownStamp(target.id), now)) return false
+        return when (target.mirrorStyle.effective(notificationsAllowed())) {
+            MirrorStyle.Count -> false
+            // Smart's window may have begun with an open it only counted.
+            MirrorStyle.Smart -> settings.smartAskedAt(target.id)?.let { asked ->
+                settings.smartCountedAt(target.id)?.isAfter(asked) != true
+            } == true
+            else -> true
+        }
+    }
 
     /** Records the reach [decision] calls for, if any. */
     suspend fun record(target: TargetEntity, decision: GateDecision, now: Instant = Instant.now()): InterceptOutcome {
@@ -55,7 +82,7 @@ class ReachRecorder(private val db: AppDatabase, private val settings: Settings,
                     targetId = target.id,
                     atMillis = now.toEpochMilli(),
                     surface = (if (target.site != null) Surface.Website else Surface.AppOpen).raw,
-                    intercepted = decision == GateDecision.Present || decision == GateDecision.Notify
+                    intercepted = decision.asks
                 )
             )
         } else {
