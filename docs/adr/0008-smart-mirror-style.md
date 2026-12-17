@@ -9,6 +9,8 @@ Daniel found Standard too intrusive: asked at every open, he skipped the screen 
 
 The screen turning off is the boundary because putting the phone away is when someone may come back in a different state. The main accessibility service listens for `ACTION_SCREEN_OFF` while it runs and stores the time; each Smart mirror stores when it last showed the screen, last asked and last only counted (`app/src/main/java/io/github/dasomji/impulsemirror/data/Settings.kt#rememberSmartOpen`). The rule itself is `app/src/main/java/io/github/dasomji/impulsemirror/domain/Interception.kt#SmartMemory`. Every open is still a reach; only how it asks changes.
 
+The style pickers show Smart as a switch above the other three, which it disables while on; four segmented buttons didn't fit on narrow screens or with large text, and Smart is a way of mixing the others rather than a fourth kind of prompt.
+
 With notifications off, Smart keeps the daily screen and the rest only counts; the style screens say so.
 
 **Rejected:** unlocking as the boundary (a phone without a lock screen never locks); a fixed time gap (a long sitting would ask again in the middle of it, and a quick glance after a short break would not).

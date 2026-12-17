@@ -31,8 +31,8 @@ import io.github.dasomji.impulsemirror.ui.theme.ImType
 import io.github.dasomji.impulsemirror.ui.theme.Space
 
 /**
- * Choose how a mirror asks (iOS `StylePickerView`): a preview of the selected style, the three choices and
- * what each does. Nothing changes until Done. [app] names the mirror, or reads "your apps" for all of them.
+ * Choose how a mirror asks (iOS `StylePickerView`): a preview of the selected style, the Smart switch and the
+ * three choices, and what each does. Nothing changes until Done. [app] names the mirror, or reads "your apps" for all of them.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
