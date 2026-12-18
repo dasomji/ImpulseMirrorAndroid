@@ -22,7 +22,8 @@ the original design history, see the
   open it once and it shows up in the list.
 - **Your mirror.** Each app gets a page with how often you reached for it today,
   the last two weeks, the hours you reach for it most, and your own words.
-- **Three styles per app.** Standard (the full screen), Minimal (a notification
+- **Four styles per app.** Standard (the full screen), Smart (the full screen once a
+  day, then a notification each time you pick the phone back up), Minimal (a notification
   you can answer in place) or Silent (it only counts).
 - **Pause** everything or one app for an hour, until tomorrow, or until you resume.
 - **Private by construction.** Your reflections never leave your phone: no accounts,

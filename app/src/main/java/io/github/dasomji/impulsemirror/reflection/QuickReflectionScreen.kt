@@ -196,6 +196,12 @@ private fun ReflectionContent(target: TargetEntity, reachId: Long?, container: A
         }
     }
 
+    /** Hands over to the guarded app; false (and a note on screen) when it can't be opened. */
+    fun openTarget(): Boolean {
+        container.recorder.stampExit(target.id)
+        return actions.openTarget(target.packageName).also { if (!it) openFailed = true }
+    }
+
     fun save() {
         if (submitted) return
         submitted = true
@@ -206,18 +212,15 @@ private fun ReflectionContent(target: TargetEntity, reachId: Long?, container: A
                 return@launch
             }
             container.recorder.saveReflection(reachId ?: return@launch, draft, inputMethod)
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            // Straight on to the app (ADR 0009); the count is only shown when the app can't be opened.
+            if (openTarget()) return@launch
             val startOfDay = ZonedDateTime.now(
                 ZoneId.systemDefault()
             ).toLocalDate().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
             reachesToday = container.db.reaches().countSince(target.id, startOfDay)
-            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
             saved = true
         }
-    }
-
-    fun openTarget() {
-        container.recorder.stampExit(target.id)
-        if (!actions.openTarget(target.packageName)) openFailed = true
     }
 
     // Predictive back puts the phone down: it never slips through into the guarded app.
@@ -233,13 +236,13 @@ private fun ReflectionContent(target: TargetEntity, reachId: Long?, container: A
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
-        Header(micOpen = listening || transcribing) {
+        Header(micOpen = listening || transcribing, closeLabel = if (isJournal) "Close" else "Close and open $app") {
             persistDraft()
-            if (isJournal) {
-                actions.done()
-            } else {
-                container.recorder.stampExit(target.id)
-                actions.closeToApp()
+            when {
+                isJournal -> actions.done()
+                // ✕ continues to the app, keeping any words given (ADR 0009); Back still puts the phone down.
+                openTarget() -> Unit
+                else -> actions.closeToApp()
             }
         }
         if (saved) {
@@ -395,7 +398,7 @@ private fun ReflectionContent(target: TargetEntity, reachId: Long?, container: A
 }
 
 @Composable
-private fun Header(micOpen: Boolean, onClose: () -> Unit) {
+private fun Header(micOpen: Boolean, closeLabel: String, onClose: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Dimens.gutter).padding(top = Space.s),
         verticalAlignment = Alignment.CenterVertically
@@ -413,7 +416,7 @@ private fun Header(micOpen: Boolean, onClose: () -> Unit) {
                 shadowElevation = 1.dp
             ) {
                 Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close and go to Impulse Mirror", modifier = Modifier.size(20.dp))
+                    Icon(Icons.Filled.Close, contentDescription = closeLabel, modifier = Modifier.size(20.dp))
                 }
             }
         } else {

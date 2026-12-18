@@ -139,6 +139,7 @@ interface ReflectionActions {
 
     fun seeMirror(targetId: Long)
 
+    /** Leave for Impulse Mirror itself: the guarded app couldn't be opened. */
     fun closeToApp()
 
     /** Back out of the intercept without opening the app: go to the home screen. */

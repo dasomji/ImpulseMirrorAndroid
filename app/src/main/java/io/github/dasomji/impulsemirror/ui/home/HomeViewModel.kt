@@ -7,6 +7,7 @@ import io.github.dasomji.impulsemirror.data.ReachEntity
 import io.github.dasomji.impulsemirror.data.TargetEntity
 import io.github.dasomji.impulsemirror.domain.DayPhrase
 import io.github.dasomji.impulsemirror.domain.DayWindow
+import io.github.dasomji.impulsemirror.domain.MirrorSort
 import io.github.dasomji.impulsemirror.domain.MirrorStats
 import io.github.dasomji.impulsemirror.domain.PausePreset
 import io.github.dasomji.impulsemirror.ui.ticker
@@ -29,7 +30,13 @@ data class DayPageState(
     val whenPhrase: String
 )
 
-data class MirrorRowState(val target: TargetEntity, val countsByDay: Map<LocalDate, Int>, val pausedUntil: Instant?)
+data class MirrorRowState(val target: TargetEntity, val countsByDay: Map<LocalDate, Int>, val pausedUntil: Instant?) {
+    val total: Int get() = countsByDay.values.sum()
+}
+
+/** The rows in [sort] order, counting opens on [day] (the page on screen). */
+fun List<MirrorRowState>.sortedFor(sort: MirrorSort, day: LocalDate?): List<MirrorRowState> =
+    sort.sort(this, name = { it.target.displayName }, opens = { r -> day?.let { r.countsByDay[it] } ?: 0 }, overall = { it.total })
 
 data class HomeState(
     val loaded: Boolean = false,
@@ -38,7 +45,8 @@ data class HomeState(
     val greeting: String = "",
     val days: List<DayPageState> = emptyList(),
     val rows: List<MirrorRowState> = emptyList(),
-    val globalPauseUntil: Instant? = null
+    val globalPauseUntil: Instant? = null,
+    val sort: MirrorSort = MirrorSort.Default
 )
 
 /** Home (iOS `TargetsListView`): the day pages and the mirrors card. */
@@ -98,8 +106,13 @@ class HomeViewModel(private val container: AppContainer, private val zone: ZoneI
             greeting = DayPhrase.greeting(now.atZone(zone).hour),
             days = pages,
             rows = rows,
-            globalPauseUntil = settings.globalPauseUntil?.takeIf { it.isAfter(now) }
+            globalPauseUntil = settings.globalPauseUntil?.takeIf { it.isAfter(now) },
+            sort = settings.mirrorSort
         )
+    }
+
+    fun sortBy(sort: MirrorSort) {
+        settings.mirrorSort = sort
     }
 
     fun pauseAll(preset: PausePreset) {

@@ -48,7 +48,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Settings → Mirror styles (iOS `MirrorStylesView`): each mirror with the way it asks, a row to set all of
- * them at once, and a warning where Minimal is muted because notifications are off.
+ * them at once, and a warning where Minimal or Smart lose their notification because notifications are off.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,7 +63,7 @@ fun MirrorStylesScreen(container: AppContainer, onBack: () -> Unit) {
     }
     var editing by remember { mutableStateOf<Editing?>(null) }
     val styles = targets.map { it.mirrorStyle }
-    val anyMuted = targets.any { it.mirrorStyle.isMuted(notificationsAllowed) }
+    val muted = if (notificationsAllowed) emptyList() else styles.distinct().filter { it.usesNotifications }.sortedDescending()
     fun openNotificationSettings() = context.startActivity(
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
     )
@@ -116,12 +116,12 @@ fun MirrorStylesScreen(container: AppContainer, onBack: () -> Unit) {
                 }
                 targets.forEachIndexed { i, target ->
                     if (i > 0) CardDivider(inset = Dimens.rowDividerInset)
-                    val muted = target.mirrorStyle.isMuted(notificationsAllowed)
+                    val rowMuted = !notificationsAllowed && target.mirrorStyle.usesNotifications
                     AppRow(
                         name = target.displayName,
                         icon = remember(target.packageName) { container.iconFor(target.packageName) },
                         detail = target.mirrorStyle.label,
-                        trailing = if (muted) {
+                        trailing = if (rowMuted) {
                             {
                                 Icon(
                                     Icons.Outlined.ErrorOutline,
@@ -143,9 +143,10 @@ fun MirrorStylesScreen(container: AppContainer, onBack: () -> Unit) {
                 color = Im.colors.textSecondary,
                 modifier = Modifier.padding(top = Space.s, start = Space.xs)
             )
-            if (anyMuted) {
+            if (muted.isNotEmpty()) {
                 Text(
-                    "Notifications are off, so ${MirrorStyle.Notification.label} mirrors are just counting.",
+                    "Notifications are off, so " +
+                        muted.joinToString(" and ") { "${it.label} mirrors are ${it.withoutNotifications}" } + ".",
                     style = ImType.body,
                     color = Im.colors.textPrimary,
                     modifier = Modifier.padding(top = Space.l)

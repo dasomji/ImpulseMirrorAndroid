@@ -14,21 +14,31 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.dasomji.impulsemirror.domain.MirrorStyle
 import io.github.dasomji.impulsemirror.ui.theme.Im
 import io.github.dasomji.impulsemirror.ui.theme.ImType
@@ -61,6 +71,17 @@ fun MirrorStyleArt(style: MirrorStyle, modifier: Modifier = Modifier) {
                     Box(Modifier.size(46.dp).background(Im.colors.chip, CircleShape))
                     Spacer(Modifier.weight(1f))
                 }
+                MirrorStyle.Smart -> {
+                    // The screen once a day, faded; a notification after the screen was off.
+                    Banner()
+                    Spacer(Modifier.height(10.dp))
+                    Line(0.88f, Im.colors.textTertiary)
+                    Line(0.72f, Im.colors.textTertiary)
+                    Line(0.42f, Im.colors.textTertiary)
+                    Spacer(Modifier.weight(1f))
+                    Text("1× a day", style = ImType.caption, color = Im.colors.textSecondary)
+                    Spacer(Modifier.height(6.dp))
+                }
                 MirrorStyle.Notification -> {
                     Banner()
                     Spacer(Modifier.weight(1f))
@@ -76,9 +97,9 @@ fun MirrorStyleArt(style: MirrorStyle, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Line(fraction: Float) {
+private fun Line(fraction: Float, color: androidx.compose.ui.graphics.Color = Im.colors.textPrimary) {
     Box(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth(fraction).height(6.dp).background(Im.colors.textPrimary, CircleShape))
+        Box(Modifier.fillMaxWidth(fraction).height(6.dp).background(color, CircleShape))
     }
 }
 
@@ -108,27 +129,66 @@ private fun Bar(width: Dp, color: androidx.compose.ui.graphics.Color) {
 
 /**
  * Preview, choice and explanation of a mirror style (iOS `StylePickerView` body): the art shows [picked],
- * segmented buttons switch it, and the blurb says what it does for [app].
+ * a Smart switch sits above the segmented buttons for the other three, and the blurb says what it does for [app].
+ * While Smart is on the three are disabled; switching it off returns to the one chosen last, or Standard.
  */
 @Composable
 fun MirrorStylePicker(app: String, picked: MirrorStyle, onPick: (MirrorStyle) -> Unit, modifier: Modifier = Modifier) {
+    val smart = picked == MirrorStyle.Smart
+    var fallback by rememberSaveable { mutableStateOf(if (smart) MirrorStyle.Default else picked) }
+    val choices = MirrorStyle.entries - MirrorStyle.Smart
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Crossfade(picked, label = "style art") { MirrorStyleArt(it) }
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = Space.l)) {
-            MirrorStyle.entries.forEachIndexed { i, style ->
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = Space.l)
+                .toggleable(value = smart, role = Role.Switch) { onPick(if (it) MirrorStyle.Smart else fallback) },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.m)
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(MirrorStyle.Smart.label, style = ImType.label, color = Im.colors.textPrimary)
+                Text("The screen once a day, then a notification", style = ImType.caption, color = Im.colors.textSecondary)
+            }
+            Switch(
+                checked = smart,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(checkedTrackColor = Im.colors.textPrimary, checkedThumbColor = Im.colors.onInk)
+            )
+        }
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = Space.m)) {
+            choices.forEachIndexed { i, style ->
                 SegmentedButton(
                     selected = style == picked,
-                    onClick = { onPick(style) },
-                    shape = SegmentedButtonDefaults.itemShape(i, MirrorStyle.entries.size),
+                    onClick = {
+                        fallback = style
+                        onPick(style)
+                    },
+                    enabled = !smart,
+                    // No checkmark: the fill marks the choice, and the labels keep room for large text.
+                    icon = {},
+                    shape = SegmentedButtonDefaults.itemShape(i, choices.size),
                     colors = SegmentedButtonDefaults.colors(
                         activeContainerColor = Im.colors.chip,
                         activeContentColor = Im.colors.onChip,
                         activeBorderColor = Im.colors.outline,
                         inactiveContainerColor = Im.colors.surface,
                         inactiveContentColor = Im.colors.textPrimary,
-                        inactiveBorderColor = Im.colors.outline
+                        inactiveBorderColor = Im.colors.outline,
+                        disabledInactiveContainerColor = Im.colors.surface,
+                        disabledInactiveContentColor = Im.colors.textTertiary,
+                        disabledInactiveBorderColor = Im.colors.outline
                     )
-                ) { Text(style.label, style = ImType.label) }
+                ) {
+                    // Shrinks rather than breaking a word when the text is large and the screen narrow.
+                    Text(
+                        style.label,
+                        style = ImType.label,
+                        maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = ImType.label.fontSize)
+                    )
+                }
             }
         }
         Crossfade(picked, label = "style blurb", modifier = Modifier.fillMaxWidth().padding(top = Space.l)) {

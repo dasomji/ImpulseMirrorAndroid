@@ -204,9 +204,10 @@ fun MirrorScreen(
                     )
                 }
             }
-            if (target.mirrorStyle.isMuted(notificationsAllowed)) {
+            val withoutNotifications = target.mirrorStyle.withoutNotifications
+            if (withoutNotifications != null && !notificationsAllowed) {
                 Text(
-                    "Notifications are off, so this one is just counting.",
+                    "Notifications are off, so this one is $withoutNotifications.",
                     style = ImType.caption,
                     color = Im.colors.textSecondary,
                     modifier = Modifier.padding(horizontal = Space.xs).padding(top = Space.s)

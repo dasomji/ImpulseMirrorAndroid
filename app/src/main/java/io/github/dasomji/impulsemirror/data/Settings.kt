@@ -2,6 +2,7 @@ package io.github.dasomji.impulsemirror.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import io.github.dasomji.impulsemirror.domain.MirrorSort
 import java.time.Instant
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -33,6 +34,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean(KEY_REFLECTION_GUIDE, false)
         set(value) = prefs.edit().putBoolean(KEY_REFLECTION_GUIDE, value).apply()
 
+    /** How Home lists the mirrors. */
+    var mirrorSort: MirrorSort
+        get() = MirrorSort.from(prefs.getString(KEY_MIRROR_SORT, null))
+        set(value) = prefs.edit().putString(KEY_MIRROR_SORT, value.raw).apply()
+
     var globalPauseUntil: Instant?
         get() = instant(KEY_PAUSE)
         set(value) = putInstant(KEY_PAUSE, value)
@@ -44,6 +50,28 @@ class Settings(context: Context) {
     fun cooldownStamp(targetId: Long): Instant? = instant("cooldown.$targetId")
 
     fun stampCooldown(targetId: Long, at: Instant) = putInstant("cooldown.$targetId", at)
+
+    /** When the phone's screen last went off: a Smart mirror's next open asks again (docs/adr/0008-smart-mirror-style.md). */
+    var screenOffAt: Instant?
+        get() = instant(KEY_SCREEN_OFF)
+        set(value) = putInstant(KEY_SCREEN_OFF, value)
+
+    /** When this Smart mirror last showed the reflection screen. */
+    fun smartScreenAt(targetId: Long): Instant? = instant("smart.screen.$targetId")
+
+    /** When this Smart mirror last asked, with the screen or a notification. */
+    fun smartAskedAt(targetId: Long): Instant? = instant("smart.asked.$targetId")
+
+    /** When this Smart mirror last only counted. */
+    fun smartCountedAt(targetId: Long): Instant? = instant("smart.counted.$targetId")
+
+    /** Remembers how a Smart mirror's open went: [screen] when it showed the screen, [asked] when it asked at all. */
+    fun rememberSmartOpen(targetId: Long, at: Instant, asked: Boolean, screen: Boolean) {
+        prefs.edit().apply {
+            if (screen) putLong("smart.screen.$targetId", at.toEpochMilli())
+            putLong(if (asked) "smart.asked.$targetId" else "smart.counted.$targetId", at.toEpochMilli())
+        }.apply()
+    }
 
     /** Whether opening one of this browser's installed web apps also opens its mirror; off unless asked for. */
     fun countsWebApps(targetId: Long): Boolean = prefs.getBoolean(webAppsKey(targetId), false)
@@ -60,7 +88,8 @@ class Settings(context: Context) {
 
     /** Housekeeping when a target leaves the tracked set (iOS `Target.pruneResidue`). */
     fun forget(targetId: Long) {
-        prefs.edit().remove(appPauseKey(targetId)).remove("cooldown.$targetId").remove(webAppsKey(targetId)).apply()
+        prefs.edit().remove(appPauseKey(targetId)).remove("cooldown.$targetId").remove(webAppsKey(targetId))
+            .remove("smart.screen.$targetId").remove("smart.asked.$targetId").remove("smart.counted.$targetId").apply()
     }
 
     /** Emits the changed key (or null on first collection) whenever a preference changes. */
@@ -85,8 +114,10 @@ class Settings(context: Context) {
         const val KEY_ONBOARDED = "onboarding.complete"
         const val KEY_APP_LOCK = "appLock.enabled"
         const val KEY_PAUSE = "pause.global"
+        const val KEY_SCREEN_OFF = "screen.offAt"
         const val KEY_AWAITING_ACCESS = "setup.awaitingService"
         const val KEY_SEEN_WEB_APPS = "webApps.seen"
         const val KEY_REFLECTION_GUIDE = "guide.reflectionSeen"
+        const val KEY_MIRROR_SORT = "home.mirrorSort"
     }
 }

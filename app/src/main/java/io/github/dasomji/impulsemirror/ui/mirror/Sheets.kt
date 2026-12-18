@@ -31,8 +31,8 @@ import io.github.dasomji.impulsemirror.ui.theme.ImType
 import io.github.dasomji.impulsemirror.ui.theme.Space
 
 /**
- * Choose how a mirror asks (iOS `StylePickerView`): a preview of the selected style, the three choices and
- * what each does. Nothing changes until Done. [app] names the mirror, or reads "your apps" for all of them.
+ * Choose how a mirror asks (iOS `StylePickerView`): a preview of the selected style, the Smart switch and the
+ * three choices, and what each does. Nothing changes until Done. [app] names the mirror, or reads "your apps" for all of them.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,9 +81,10 @@ fun StyleSheet(
                 modifier = Modifier.padding(top = Space.xs, bottom = Space.l)
             )
             MirrorStylePicker(app = app, picked = picked, onPick = { picked = it })
-            if (picked == MirrorStyle.Notification && !notificationsAllowed) {
+            val withoutNotifications = picked.withoutNotifications
+            if (withoutNotifications != null && !notificationsAllowed) {
                 Text(
-                    "Notifications are off. Turn them on in Settings to use ${MirrorStyle.Notification.label}.",
+                    "Notifications are off, so ${picked.label} would be $withoutNotifications. Turn them on in Settings to use it fully.",
                     style = ImType.body,
                     color = Im.colors.textPrimary,
                     modifier = Modifier.padding(top = Space.m)
@@ -97,7 +98,7 @@ fun StyleSheet(
                 modifier = Modifier.padding(top = Space.l)
             )
             PrimaryAction("Done", modifier = Modifier.padding(top = Space.l)) {
-                if (picked == MirrorStyle.Screen && !settings.reflectionGuideSeen) guiding = true else onPick(picked)
+                if (picked.showsScreen && !settings.reflectionGuideSeen) guiding = true else onPick(picked)
             }
         }
     }

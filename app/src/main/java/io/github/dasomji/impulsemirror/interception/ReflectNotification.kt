@@ -18,7 +18,7 @@ import io.github.dasomji.impulsemirror.reflection.ReflectionActivity
 import kotlinx.coroutines.launch
 
 /**
- * The Minimal style: the same question as a notification with an inline reply (iOS `OpenReflectNotice`).
+ * The Minimal style, and Smart after the screen was off: the same question as a notification with an inline reply (iOS `OpenReflectNotice`).
  * Replying writes the words onto the reach already recorded at the open.
  */
 object ReflectNotification {
@@ -31,7 +31,7 @@ object ReflectNotification {
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL, "Reflection prompts", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Asks what brought you to an app, for mirrors set to Minimal."
+                    description = "Asks what brought you to an app, for mirrors set to Minimal or Smart."
                 }
             )
         }
