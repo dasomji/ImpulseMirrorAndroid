@@ -2,6 +2,7 @@ package io.github.dasomji.impulsemirror.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import io.github.dasomji.impulsemirror.domain.MirrorSort
 import java.time.Instant
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +33,11 @@ class Settings(context: Context) {
     var reflectionGuideSeen: Boolean
         get() = prefs.getBoolean(KEY_REFLECTION_GUIDE, false)
         set(value) = prefs.edit().putBoolean(KEY_REFLECTION_GUIDE, value).apply()
+
+    /** How Home lists the mirrors. */
+    var mirrorSort: MirrorSort
+        get() = MirrorSort.from(prefs.getString(KEY_MIRROR_SORT, null))
+        set(value) = prefs.edit().putString(KEY_MIRROR_SORT, value.raw).apply()
 
     var globalPauseUntil: Instant?
         get() = instant(KEY_PAUSE)
@@ -112,5 +118,6 @@ class Settings(context: Context) {
         const val KEY_AWAITING_ACCESS = "setup.awaitingService"
         const val KEY_SEEN_WEB_APPS = "webApps.seen"
         const val KEY_REFLECTION_GUIDE = "guide.reflectionSeen"
+        const val KEY_MIRROR_SORT = "home.mirrorSort"
     }
 }

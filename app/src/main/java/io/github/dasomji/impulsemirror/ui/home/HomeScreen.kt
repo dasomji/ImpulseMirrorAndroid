@@ -6,15 +6,19 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -39,11 +43,13 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.dasomji.impulsemirror.domain.DayPhrase
+import io.github.dasomji.impulsemirror.domain.MirrorSort
 import io.github.dasomji.impulsemirror.domain.PausePhrase
 import io.github.dasomji.impulsemirror.ui.components.AddMirrorRow
 import io.github.dasomji.impulsemirror.ui.components.AppRow
@@ -150,9 +156,12 @@ fun HomeScreen(
                     DotPlot(day.hourly, modifier = Modifier.padding(top = Space.m), `when` = day.whenPhrase)
                 }
             }
-            SectionLabel("Your mirrors", modifier = Modifier.padding(top = Space.xl))
-            ImCard(Modifier.padding(top = 12.dp)) {
-                state.rows.forEach { row ->
+            Row(Modifier.padding(top = Space.xl), verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel("Your mirrors", modifier = Modifier.weight(1f))
+                SortMenu(state.sort, vm::sortBy)
+            }
+            ImCard(Modifier.padding(top = 4.dp)) {
+                state.rows.sortedFor(state.sort, selected?.day).forEach { row ->
                     MirrorRow(
                         row = row,
                         icon = remember(row.target.packageName) { iconFor(row.target.packageName) },
@@ -180,6 +189,38 @@ fun HomeScreen(
         PauseSheet(app = name, onDismiss = { pausingApp = null }) {
             vm.pauseApp(id, it)
             pausingApp = null
+        }
+    }
+}
+
+/** The order of the mirrors card: a small button naming the current order, with a menu of both. */
+@Composable
+private fun SortMenu(sort: MirrorSort, onSort: (MirrorSort) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(
+            onClick = { open = true },
+            modifier = Modifier.semantics { contentDescription = "Sort mirrors: ${sort.label}" }
+        ) {
+            Icon(
+                Icons.AutoMirrored.Outlined.Sort,
+                contentDescription = null,
+                tint = Im.colors.textSecondary,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(sort.label, style = ImType.label, color = Im.colors.textSecondary, modifier = Modifier.padding(start = Space.xs))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            MirrorSort.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label) },
+                    trailingIcon = { if (option == sort) Icon(Icons.Outlined.Check, contentDescription = "Selected") },
+                    onClick = {
+                        open = false
+                        onSort(option)
+                    }
+                )
+            }
         }
     }
 }
